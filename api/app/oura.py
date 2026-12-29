@@ -251,6 +251,15 @@ def status():
         return _status(conn)
 
 
+@router.get("/days")
+def recent_days():
+    """The last 30 days that have numbers, newest first."""
+    with db.tx(write=False) as conn:
+        first = today(conn) - FIRST_IMPORT + timedelta(days=1)
+        return [dict(r) for r in conn.execute(
+            "SELECT * FROM oura_days WHERE day >= ? ORDER BY day DESC", [first.isoformat()])]
+
+
 @router.get("/days/{day}")
 def get_day(day: date):
     with db.tx(write=False) as conn:

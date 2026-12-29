@@ -1,26 +1,31 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { BookOpen, CalendarDays, House, ListChecks, Plane, Settings as Gear, Utensils } from "lucide-react";
+import { BookOpen, CalendarDays, CircleDot, Ellipsis, House, ListChecks, Plane, Settings as Gear, Utensils } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { type Settings, useGet, useSave } from "./api";
+import { type OuraStatus, type Settings, useGet, useSave } from "./api";
 import { BiblePage } from "./Bible";
 import { CalendarPage } from "./Calendar";
 import { DailyPage } from "./Daily";
 import { HomePage } from "./Home";
 import { MealsPage } from "./Meals";
+import { OuraPage } from "./Oura";
 import { SettingsPage } from "./SettingsPage";
-import { ErrorText, Field, Form } from "./ui";
+import { Dialog, ErrorText, Field, Form } from "./ui";
 
 const TravelPage = lazy(() => import("./Travel"));
 
 const pages = [
   { id: "home", name: "Home", icon: House },
   { id: "daily", name: "Daily", icon: ListChecks },
+  { id: "oura", name: "Oura", icon: CircleDot },
   { id: "calendar", name: "Calendar", icon: CalendarDays },
   { id: "bible", name: "Bible", icon: BookOpen },
   { id: "meals", name: "Meals", icon: Utensils },
   { id: "travel", name: "Travel", icon: Plane },
   { id: "settings", name: "Settings", icon: Gear },
 ];
+
+/** A phone has no room for every tab, so these sit behind More there. */
+const underMore = ["oura", "travel", "settings"];
 
 const pageFromHash = () => {
   if (location.pathname === "/oura") return "settings"; // coming back from Oura's sign-in
@@ -58,11 +63,16 @@ function useLaptopClock(settings?: Settings) {
 export function App() {
   const settings = useGet<Settings>("/settings", { refetchInterval: 60_000 });
   const [page, setPage] = useState(pageFromHash);
+  const [more, setMore] = useState(false);
   useLaptopClock(settings.data);
+  const oura = useGet<OuraStatus>("/oura", { refetchInterval: 60_000, enabled: !!settings.data }).data;
+  // The Oura tab shows up once the ring is connected, and stays while there are numbers to look at.
+  const shown = pages.filter((p) => p.id !== "oura" || oura?.connected || !!oura?.days_saved);
 
   useEffect(() => {
     const change = () => {
       setPage(pageFromHash());
+      setMore(false);
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", change);
@@ -78,16 +88,29 @@ export function App() {
     <div className="shell">
       <nav aria-label="Main">
         <p className="brand"><img src="/icon.svg" alt="" width="34" height="34" />{display_name}'s board</p>
-        {pages.map(({ id, name, icon: Icon }) => (
-          <a key={id} href={`#${id}`} aria-current={page === id ? "page" : undefined}>
+        {shown.map(({ id, name, icon: Icon }) => (
+          <a key={id} href={`#${id}`} className={underMore.includes(id) ? "extra" : undefined} aria-current={page === id ? "page" : undefined}>
             <Icon size={20} aria-hidden /> <span>{name}</span>
           </a>
         ))}
+        <button className="more" aria-current={underMore.includes(page) ? "page" : undefined} aria-haspopup="dialog" onClick={() => setMore(true)}>
+          <Ellipsis size={20} aria-hidden /> <span>More</span>
+        </button>
       </nav>
+      {more && (
+        <Dialog title="More" onClose={() => setMore(false)}>
+          <div className="more-links">
+            {shown.filter((p) => underMore.includes(p.id)).map(({ id, name, icon: Icon }) => (
+              <a key={id} href={`#${id}`} onClick={() => setMore(false)}><Icon size={22} aria-hidden /> {name}</a>
+            ))}
+          </div>
+        </Dialog>
+      )}
       <main>
         {settings.error && <ErrorText error={settings.error} />}
         {page === "home" && <HomePage name={display_name} today={today} />}
         {page === "daily" && <DailyPage today={today} />}
+        {page === "oura" && <OuraPage today={today} />}
         {page === "calendar" && <CalendarPage today={today} />}
         {page === "bible" && <BiblePage today={today} />}
         {page === "meals" && <MealsPage today={today} />}

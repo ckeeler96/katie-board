@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { type OuraDay, type OuraStatus, useGet, useSave } from "./api";
-import { ErrorText, Field, Form } from "./ui";
+import { type OuraDay, type OuraNumbers, type OuraStatus, useGet, useSave } from "./api";
+import { addDays, shortDay } from "./dates";
+import { ErrorText, Field, Form, Stepper } from "./ui";
 
 const REFRESH = { refetchInterval: 5 * 60_000 }; // the board itself asks Oura about once an hour
 const onTheMac = ["localhost", "127.0.0.1"].includes(location.hostname);
@@ -11,6 +12,8 @@ const duration = (seconds: number) => {
   const minutes = Math.round(seconds / 60);
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 };
+
+const shortDuration = (seconds: number) => duration(seconds).replace(" h ", "h ").replace(" min", "m");
 
 /** Only there once Oura is connected, or while there are saved numbers to look back on. */
 export function OuraCard({ day, isToday }: { day: string; isToday: boolean }) {
@@ -52,6 +55,82 @@ export function OuraLine({ day }: { day: string }) {
   const n = useGet<OuraDay>(`/oura/days/${day}`, REFRESH).data?.numbers;
   const parts = [n?.sleep != null && `Sleep ${n.sleep}`, n?.readiness != null && `Readiness ${n.readiness}`].filter(Boolean);
   return parts.length ? <p className="oura-line"><a href="#daily">{parts.join(" · ")}</a></p> : null;
+}
+
+/* ---------- Its own page ---------- */
+
+const average = (days: OuraNumbers[], pick: (d: OuraNumbers) => number | null) => {
+  const found = days.map(pick).filter((n) => n !== null);
+  return found.length ? found.reduce((a, b) => a + b, 0) / found.length : null;
+};
+
+export function OuraPage({ today }: { today: string }) {
+  const [chosen, setChosen] = useState<string | null>(null); // null follows today, past midnight too
+  const day = chosen ?? today;
+  const recent = useGet<OuraNumbers[]>("/oura/days", REFRESH);
+  const status = useGet<OuraStatus>("/oura", REFRESH).data;
+  const go = (next: string) => setChosen(next >= today ? null : next);
+  const week = recent.data?.filter((d) => d.day > addDays(today, -7)) ?? [];
+  const whole = (n: number | null) => (n === null ? "–" : Math.round(n).toLocaleString());
+  const weekAsleep = average(week, (d) => d.asleep_seconds);
+  const rows = [
+    { name: "Sleep", value: whole(average(week, (d) => d.sleep)) },
+    { name: "Time asleep", value: weekAsleep === null ? "–" : shortDuration(weekAsleep) },
+    { name: "Readiness", value: whole(average(week, (d) => d.readiness)) },
+    { name: "Activity", value: whole(average(week, (d) => d.activity)) },
+    { name: "Steps", value: whole(average(week, (d) => d.steps)) },
+  ];
+  if (status && !status.connected && !status.days_saved)
+    return (
+      <section className="card">
+        <h1>Oura</h1>
+        <p className="muted">Connect the ring in <a href="#settings">Settings</a> to see sleep, readiness and activity here.</p>
+      </section>
+    );
+  return (
+    <>
+      <header className="step-head">
+        <button className="button small" disabled={day === today} onClick={() => setChosen(null)}>Today</button>
+        <Stepper unit="day" lastReached={day === today} onStep={(by) => go(addDays(day, by))}>
+          <h1>{day === today ? "Today" : shortDay(day)}</h1>
+        </Stepper>
+      </header>
+      <ErrorText error={recent.error} />
+      <div className="stack">
+        <OuraCard day={day} isToday={day === today} />
+        {week.length > 0 && (
+          <section className="card">
+            <h2>7-day average</h2>
+            <dl className="oura averages">
+              {rows.map((r) => <div key={r.name}><dt>{r.name}</dt><dd className="score">{r.value}</dd></div>)}
+            </dl>
+          </section>
+        )}
+        {!!recent.data?.length && (
+          <section className="card">
+            <h2>Last 30 days</h2>
+            <table className="recent oura-days">
+              <thead>
+                <tr><th scope="col">Day</th><th scope="col">Sleep</th><th scope="col">Asleep</th><th scope="col">Ready</th><th scope="col">Active</th><th scope="col">Steps</th></tr>
+              </thead>
+              <tbody>
+                {recent.data.map((d) => (
+                  <tr key={d.day} aria-current={d.day === day || undefined}>
+                    <th scope="row"><button className="link" onClick={() => { go(d.day); window.scrollTo(0, 0); }}>{shortDay(d.day)}</button></th>
+                    <td>{whole(d.sleep)}</td>
+                    <td>{d.asleep_seconds ? shortDuration(d.asleep_seconds) : "–"}</td>
+                    <td>{whole(d.readiness)}</td>
+                    <td>{whole(d.activity)}</td>
+                    <td>{whole(d.steps)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+      </div>
+    </>
+  );
 }
 
 /* ---------- Settings ---------- */
@@ -96,7 +175,7 @@ export function OuraSettings() {
       {s && !finish.isPending && (s.connected ? (
         <>
           <p>Connected.{s.last_success && ` Last updated ${new Date(s.last_success).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}.`}</p>
-          <p className="muted">New numbers show up on Daily and Home after the ring syncs with the Oura app.</p>
+          <p className="muted">New numbers show up on the Oura tab, Daily and Home after the ring syncs with the Oura app.</p>
           <div className="row wrap">
             <button className="button" disabled={check.isPending} onClick={() => check.mutate({ method: "POST", path: "/oura/check" })}>
               {check.isPending ? "Checking…" : "Check now"}

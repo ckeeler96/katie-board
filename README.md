@@ -44,7 +44,7 @@ must be awake for other devices to reach it.
 On the Mac, open Settings → **Oura ring** → **Set it up** and follow the steps. It needs an Oura account
 with an active membership. Oura has each person register their own free "application", which gives the
 Client ID and Client Secret to paste in. The board then shows sleep, readiness, activity and steps on
-Daily and Home, starting with the last 30 days.
+Daily and Home, and adds an Oura tab to the sidebar, starting with the last 30 days.
 
 The Client Secret and sign-in are kept in the `data` folder and left out of downloaded backups, so
 connect again after restoring one. If `PORT` changes, the Redirect URI at Oura has to change too.

@@ -232,3 +232,11 @@ def test_backup_has_the_days_but_not_the_sign_in(api, ring, tmp_path):
     assert conn.execute("SELECT count(*) FROM oura_days").fetchone()[0] == 2
     assert conn.execute("SELECT count(*) FROM settings WHERE key LIKE 'oura%'").fetchone()[0] == 0
     conn.close()
+
+
+def test_recent_days(api, ring, clock):
+    assert api.get("/api/oura/days").json() == []
+    connect(api)
+    assert [d["day"] for d in api.get("/api/oura/days").json()] == ["2027-01-01", "2026-12-31"]
+    clock("2027-01-30T18:00")
+    assert [d["day"] for d in api.get("/api/oura/days").json()] == ["2027-01-01"]
