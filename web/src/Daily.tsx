@@ -1,0 +1,362 @@
+import { Droplet, Flame, Pencil, Plus } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { type Day, type Habit, type Todo, useGet, useSave } from "./api";
+import { addDays, format, longDay, shortDay } from "./dates";
+import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form, Stepper } from "./ui";
+
+const MOODS = ["Rough", "Low", "Okay", "Good", "Great"];
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const IDEAS = {
+  habit: ["Exercise", "Read", "Go outside", "Make the bed", "Bed on time"],
+  vitamin: ["Multivitamin", "Vitamin D", "Magnesium", "B12"],
+};
+
+export function DailyPage({ today }: { today: string }) {
+  const [chosen, setChosen] = useState<string | null>(null); // null follows today, past midnight too
+  const day = chosen ?? today;
+  const data = useGet<Day>(`/daily/${day}`);
+  const go = (next: string) => setChosen(next >= today ? null : next);
+  return (
+    <>
+      <header className="step-head">
+        <button className="button small" disabled={day === today} onClick={() => setChosen(null)}>Today</button>
+        <Stepper unit="day" lastReached={day === today} onStep={(by) => go(addDays(day, by))}>
+          <h1>{day === today ? "Today" : shortDay(day)}</h1>
+        </Stepper>
+      </header>
+      <ErrorText error={data.error} />
+      <div className="home-grid">
+        <div className="stack">
+          {data.data && <Habits title="Habits" kind="habit" data={data.data} />}
+          {data.data && <Habits title="Vitamins" kind="vitamin" data={data.data} />}
+          <Todos today={today} />
+        </div>
+        {data.data && (
+          <div className="stack">
+            <Measures data={data.data} />
+            <Note key={day} day={day} saved={data.data.note} />
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+/* ---------- Habits and vitamins ---------- */
+
+function Habits({ title, kind, data }: { title: string; kind: Habit["kind"]; data: Day }) {
+  const [editing, setEditing] = useState<Habit | "new" | null>(null);
+  const add = useSave();
+  const all = data.habits.filter((h) => h.kind === kind);
+  const due = all.filter((h) => h.scheduled);
+  const off = all.filter((h) => !h.scheduled);
+  return (
+    <section className="card">
+      <header className="card-head">
+        <h2>{title}</h2>
+        {due.length > 0 && <span className="muted">{due.filter((h) => h.done).length} of {due.length}</span>}
+        <button className="button small" aria-label={`Add to ${title.toLowerCase()}`} onClick={() => setEditing("new")}><Plus size={16} /> Add</button>
+      </header>
+      {!all.length && (
+        <>
+          <p className="muted">Tap one to start, or add your own.</p>
+          <div className="bubbles">
+            {IDEAS[kind].map((name) => (
+              <button key={name} className="bubble" disabled={add.isPending}
+                onClick={() => add.mutate({ method: "POST", path: "/habits", body: { name, kind } })}>
+                {name}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <ErrorText error={add.error} />
+      <ul className="list">{due.map((h) => <HabitRow key={h.id} habit={h} day={data.day} onEdit={setEditing} />)}</ul>
+      {off.length > 0 && (
+        <details>
+          <summary>Not today ({off.length})</summary>
+          <ul className="list">
+            {off.map((h) => (
+              <li key={h.id} className="row">
+                <span className="grow">{h.name} <small>{h.weekdays.map((d) => WEEKDAYS[d]).join(", ")}</small></span>
+                <button className="icon-button" aria-label={`Change ${h.name}`} onClick={() => setEditing(h)}><Pencil size={15} /></button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {editing && <HabitForm habit={editing === "new" ? undefined : editing} kind={kind} onClose={() => setEditing(null)} />}
+    </section>
+  );
+}
+
+export function HabitRow({ habit, day, onEdit }: { habit: Habit; day: string; onEdit?: (habit: Habit) => void }) {
+  const save = useSave();
+  const done = save.isPending ? !habit.done : habit.done;
+  const count = habit.week.filter((d) => d.done).length;
+  return (
+    <li className="habit">
+      <label>
+        <Check label={habit.name} checked={done} disabled={save.isPending}
+          onChange={() => save.mutate({ method: "PUT", path: `/habits/${habit.id}/days/${day}`, body: { done: !habit.done } })} />
+        <span className={done ? "done" : ""}>{habit.name}</span>
+      </label>
+      {habit.streak > 1 && <span className="flame" title="In a row" aria-label={`${habit.streak} in a row`}><Flame size={16} aria-hidden /> {habit.streak}</span>}
+      {onEdit && (
+        <>
+          <span className="week-dots" role="img" aria-label={`Done ${count} of the last 7 days`}>
+            {habit.week.map((d) => <i key={d.day} title={shortDay(d.day)} className={d.done ? "done" : d.scheduled ? "" : "off"} />)}
+          </span>
+          <button className="icon-button" aria-label={`Change ${habit.name}`} onClick={() => onEdit(habit)}><Pencil size={15} /></button>
+        </>
+      )}
+      <ErrorText error={save.error} />
+    </li>
+  );
+}
+
+function HabitForm({ habit, kind, onClose }: { habit?: Habit; kind: Habit["kind"]; onClose: () => void }) {
+  const [name, setName] = useState(habit?.name ?? "");
+  const [often, setOften] = useState<"daily" | "some">(habit?.weekdays.length ? "some" : "daily");
+  const [weekdays, setWeekdays] = useState(habit?.weekdays ?? []);
+  const save = useSave(onClose);
+  const path = habit ? `/habits/${habit.id}` : "/habits";
+  return (
+    <Dialog title={habit ? `Change ${habit.name}` : kind === "habit" ? "New habit" : "New vitamin"} onClose={onClose}>
+      <Form
+        submit="Save" busy={save.isPending || (often === "some" && !weekdays.length)} error={save.error}
+        onSubmit={() => save.mutate({ method: habit ? "PUT" : "POST", path, body: { name, kind, weekdays: often === "some" ? weekdays : [] } })}
+        extra={habit && (
+          <DeleteButton question={`Delete “${habit.name}” and its history?`} busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />
+        )}
+      >
+        <Field label="Name"><input required autoFocus maxLength={200} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Choice<"daily" | "some">
+          legend="How often?" value={often} onChange={setOften}
+          options={[{ value: "daily", label: "Every day" }, { value: "some", label: "Certain days" }]}
+        />
+        {often === "some" && (
+          <div className="row wrap" role="group" aria-label="On these days">
+            {[6, 0, 1, 2, 3, 4, 5].map((d) => (
+              <button key={d} type="button" className="bubble" aria-pressed={weekdays.includes(d)}
+                onClick={() => setWeekdays(weekdays.includes(d) ? weekdays.filter((x) => x !== d) : [...weekdays, d])}>
+                {WEEKDAYS[d]}
+              </button>
+            ))}
+          </div>
+        )}
+      </Form>
+    </Dialog>
+  );
+}
+
+/* ---------- Water, mood and energy ---------- */
+
+function Measures({ data }: { data: Day }) {
+  const save = useSave();
+  const [goal, setGoal] = useState(false);
+  const set = (body: Partial<Pick<Day, "water" | "mood" | "energy">>) =>
+    save.mutate({ method: "PATCH", path: `/daily/${data.day}`, body });
+  const glasses = Math.max(data.water_goal, data.water);
+  const hasRecent = data.recent.some((r) => r.water || r.mood || r.energy);
+  return (
+    <section className="card">
+      <header className="card-head">
+        <h2>Water</h2>
+        <span className="muted">{data.water} of {data.water_goal} glasses</span>
+        <button className="icon-button" aria-label="Change water goal" onClick={() => setGoal(true)}><Pencil size={15} /></button>
+      </header>
+      <div className="water">
+        {Array.from({ length: glasses }, (_, i) => i + 1).map((n) => (
+          <button key={n} aria-label={`${n} ${n === 1 ? "glass" : "glasses"}`} aria-pressed={n <= data.water} disabled={save.isPending}
+            onClick={() => set({ water: n === data.water ? n - 1 : n })}>
+            <Droplet size={26} aria-hidden />
+          </button>
+        ))}
+        {data.water >= data.water_goal && data.water < 50 && (
+          <button aria-label="One more glass" disabled={save.isPending} onClick={() => set({ water: data.water + 1 })}><Plus size={20} /></button>
+        )}
+      </div>
+      <h2>Mood</h2>
+      <Levels name="Mood" labels={MOODS} value={data.mood} busy={save.isPending} onChange={(mood) => set({ mood })} />
+      <h2>Energy</h2>
+      <Levels name="Energy" labels={["1", "2", "3", "4", "5"]} value={data.energy} busy={save.isPending} onChange={(energy) => set({ energy })} />
+      <ErrorText error={save.error} />
+      {hasRecent && (
+        <details>
+          <summary>Last 7 days</summary>
+          <table className="recent">
+            <thead><tr><td />{data.recent.map((r) => <th key={r.day} scope="col">{format(r.day, { weekday: "short" })}</th>)}</tr></thead>
+            <tbody>
+              <tr><th scope="row">Water</th>{data.recent.map((r) => <td key={r.day}>{r.water || "–"}</td>)}</tr>
+              <tr><th scope="row">Mood</th>{data.recent.map((r) => <td key={r.day}>{r.mood ? MOODS[r.mood - 1] : "–"}</td>)}</tr>
+              <tr><th scope="row">Energy</th>{data.recent.map((r) => <td key={r.day}>{r.energy ?? "–"}</td>)}</tr>
+            </tbody>
+          </table>
+        </details>
+      )}
+      {goal && <GoalForm glasses={data.water_goal} onClose={() => setGoal(false)} />}
+    </section>
+  );
+}
+
+function Levels(props: { name: string; labels: string[]; value: number | null; busy: boolean; onChange: (value: number | null) => void }) {
+  return (
+    <div className="levels" role="group" aria-label={props.name}>
+      {props.labels.map((label, i) => (
+        <button key={label} aria-pressed={props.value === i + 1} disabled={props.busy}
+          onClick={() => props.onChange(props.value === i + 1 ? null : i + 1)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function GoalForm({ glasses, onClose }: { glasses: number; onClose: () => void }) {
+  const [value, setValue] = useState(glasses);
+  const save = useSave(onClose);
+  return (
+    <Dialog title="Water goal" onClose={onClose}>
+      <Form submit="Save" busy={save.isPending} error={save.error}
+        onSubmit={() => save.mutate({ method: "PUT", path: "/water-goal", body: { glasses: value } })}>
+        <Field label="Glasses a day">
+          <input type="number" required autoFocus min={1} max={30} value={value || ""} onChange={(e) => setValue(Number(e.target.value))} />
+        </Field>
+      </Form>
+    </Dialog>
+  );
+}
+
+/* ---------- The day's note ---------- */
+
+/** Saves by itself shortly after typing stops, and right away when leaving the page or the day. */
+function Note({ day, saved }: { day: string; saved: string }) {
+  const [text, setText] = useState(saved);
+  const save = useSave();
+  const { mutate } = save;
+  const latest = useRef(saved);
+  const sent = useRef(saved);
+  const flush = useCallback(() => {
+    if (latest.current === sent.current) return;
+    sent.current = latest.current;
+    mutate({ method: "PATCH", path: `/daily/${day}`, body: { note: latest.current } });
+  }, [day, mutate]);
+
+  useEffect(() => {
+    const timer = setTimeout(flush, 700);
+    return () => clearTimeout(timer);
+  }, [text, flush]);
+  useEffect(() => flush, [flush]);
+  // Show what another device wrote, unless something here is still unsaved.
+  useEffect(() => {
+    if (latest.current === sent.current && !save.isPending && !save.isError) {
+      latest.current = sent.current = saved;
+      setText(saved);
+    }
+  }, [saved, save.isPending, save.isError]);
+
+  return (
+    <section className="card">
+      <header className="card-head">
+        <h2>Note</h2>
+        <small role="status">{save.isError ? "" : text !== saved ? "Saving…" : text && "Saved"}</small>
+      </header>
+      <textarea
+        rows={6} maxLength={20000} aria-label={`Note for ${longDay(day)}`} placeholder="Anything about the day"
+        value={text} onBlur={flush}
+        onChange={(e) => {
+          latest.current = e.target.value;
+          setText(e.target.value);
+        }}
+      />
+      {save.isError && (
+        <>
+          <ErrorText error={save.error} />
+          <button className="button small" onClick={() => mutate({ method: "PATCH", path: `/daily/${day}`, body: { note: text } })}>Save again</button>
+        </>
+      )}
+    </section>
+  );
+}
+
+/* ---------- To-dos ---------- */
+
+function Todos({ today }: { today: string }) {
+  const todos = useGet<Todo[]>("/todos");
+  const [title, setTitle] = useState("");
+  const [due, setDue] = useState("");
+  const [editing, setEditing] = useState<Todo | null>(null);
+  const add = useSave(() => {
+    setTitle("");
+    setDue("");
+  });
+  const open = todos.data?.filter((t) => !t.done_on) ?? [];
+  const done = todos.data?.filter((t) => t.done_on) ?? [];
+  return (
+    <section className="card">
+      <h2>To do</h2>
+      <form
+        className="add-todo"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add.mutate({ method: "POST", path: "/todos", body: { title, due: due || null } });
+        }}
+      >
+        <input required maxLength={200} aria-label="New to-do" placeholder="Add something to do" autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input type="date" aria-label="Due (optional)" value={due} onChange={(e) => setDue(e.target.value)} />
+        <button className="button primary" aria-label="Add to-do" disabled={add.isPending}><Plus size={18} /></button>
+      </form>
+      <ErrorText error={add.error ?? todos.error} />
+      {todos.data && !open.length && <p className="muted">{done.length ? "All done!" : "Nothing yet."}</p>}
+      <ul className="list">{open.map((t) => <TodoRow key={t.id} todo={t} today={today} onEdit={setEditing} />)}</ul>
+      {done.length > 0 && (
+        <details>
+          <summary>Done ({done.length})</summary>
+          <ul className="list">{done.map((t) => <TodoRow key={t.id} todo={t} today={today} onEdit={setEditing} />)}</ul>
+        </details>
+      )}
+      {editing && <TodoForm todo={editing} onClose={() => setEditing(null)} />}
+    </section>
+  );
+}
+
+export function TodoRow({ todo, today, onEdit }: { todo: Todo; today: string; onEdit?: (todo: Todo) => void }) {
+  const save = useSave();
+  const done = save.isPending ? !todo.done_on : !!todo.done_on;
+  const late = !done && !!todo.due && todo.due < today;
+  return (
+    <li className="todo">
+      <label>
+        <Check label={todo.title} checked={done} disabled={save.isPending}
+          onChange={() => save.mutate({ method: "POST", path: `/todos/${todo.id}/done`, body: { done: !todo.done_on } })} />
+        <span>
+          <span className={done ? "done" : ""}>{todo.title}</span>
+          {todo.due && <small className={late ? "late" : ""}>{late ? `Was due ${shortDay(todo.due)}` : todo.due === today ? "Today" : shortDay(todo.due)}</small>}
+          {todo.notes && <small>{todo.notes}</small>}
+        </span>
+      </label>
+      {onEdit && <button className="icon-button" aria-label={`Change ${todo.title}`} onClick={() => onEdit(todo)}><Pencil size={15} /></button>}
+      <ErrorText error={save.error} />
+    </li>
+  );
+}
+
+function TodoForm({ todo, onClose }: { todo: Todo; onClose: () => void }) {
+  const [form, setForm] = useState({ title: todo.title, notes: todo.notes, due: todo.due ?? "" });
+  const save = useSave(onClose);
+  const path = `/todos/${todo.id}`;
+  return (
+    <Dialog title="Change to-do" onClose={onClose}>
+      <Form
+        submit="Save" busy={save.isPending} error={save.error}
+        onSubmit={() => save.mutate({ method: "PUT", path, body: { ...form, due: form.due || null } })}
+        extra={<DeleteButton question={`Delete “${todo.title}”?`} busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />}
+      >
+        <Field label="What"><input required maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
+        <Field label="Due" hint="Shows on Home and the calendar"><input type="date" value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} /></Field>
+        <Field label="Notes"><textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
+      </Form>
+    </Dialog>
+  );
+}

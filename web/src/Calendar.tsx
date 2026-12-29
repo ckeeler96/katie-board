@@ -1,10 +1,10 @@
-import { BookOpen, ChevronLeft, ChevronRight, Luggage, Plane, Plus } from "lucide-react";
+import { BookOpen, Check as Tick, Luggage, Plane, Plus } from "lucide-react";
 import { useState } from "react";
 import {
   type CalendarItem, type EventItem, type EventRecord, type Occurrence, type Recurrence, useGet, useSave,
 } from "./api";
 import { addDays, clock, covers, dayRange, format, longDay, toDate, toDay } from "./dates";
-import { Check, DeleteButton, Dialog, ErrorText, Field, Form } from "./ui";
+import { Check, DeleteButton, Dialog, ErrorText, Field, Form, Stepper } from "./ui";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const COLORS = ["#2f7d5b", "#c2542d", "#8a4a9e", "#2f6db3", "#b3862b", "#b83b63"];
@@ -25,7 +25,7 @@ export function useItemDialog(): DialogState {
     add: (day) => setTarget({ day }),
     open: (item) => {
       if (item.type === "event") setTarget({ item });
-      else location.hash = item.type === "reading" ? "bible" : "travel";
+      else location.hash = { reading: "bible", todo: "daily", trip: "travel", flight: "travel" }[item.type];
     },
     close: () => setTarget(null),
   };
@@ -39,7 +39,7 @@ export function ItemDialog({ state }: { state: DialogState }) {
 
 export function ItemRow(props: { item: CalendarItem; when?: string; onOpen: (item: CalendarItem) => void }) {
   const { item } = props;
-  const Icon = { trip: Luggage, flight: Plane, reading: BookOpen, event: null }[item.type];
+  const Icon = { trip: Luggage, flight: Plane, reading: BookOpen, todo: Tick, event: null }[item.type];
   const time = item.all_day
     ? item.start.slice(0, 10) === item.end.slice(0, 10) ? "All day" : dayRange(item.start, item.end)
     : `${clock(item.start)} – ${clock(item.end)}`;
@@ -48,7 +48,7 @@ export function ItemRow(props: { item: CalendarItem; when?: string; onOpen: (ite
       <button className="item" onClick={() => props.onOpen(item)}>
         <i className={`dot ${item.type}`} style={dotColor(item)}>{Icon && <Icon size={13} aria-hidden />}</i>
         <span>
-          <strong className={item.type === "reading" && item.done ? "done" : ""}>{item.title}</strong>
+          <strong className={"done" in item && item.done ? "done" : ""}>{item.title}</strong>
           <small>
             {[props.when, time, item.type === "event" && item.location, item.type === "flight" && "local times"].filter(Boolean).join(" · ")}
           </small>
@@ -86,13 +86,9 @@ export function CalendarPage({ today }: { today: string }) {
 
   return (
     <>
-      <header className="page-head">
-        <h1>{format(firstOfMonth, { month: "long", year: "numeric" })}</h1>
-        <div className="row">
-          <button className="icon-button" aria-label="Previous month" onClick={() => move(-1)}><ChevronLeft /></button>
-          <button className="button small" onClick={() => { setMonth(today.slice(0, 7)); setDay(today); }}>Today</button>
-          <button className="icon-button" aria-label="Next month" onClick={() => move(1)}><ChevronRight /></button>
-        </div>
+      <header className="step-head">
+        <button className="button small" onClick={() => { setMonth(today.slice(0, 7)); setDay(today); }}>Today</button>
+        <Stepper unit="month" onStep={move}><h1>{format(firstOfMonth, { month: "long", year: "numeric" })}</h1></Stepper>
         <button className="button primary push" onClick={() => dialog.add(day)}><Plus size={18} /> Event</button>
       </header>
       <ErrorText error={items.error} />
@@ -114,7 +110,7 @@ export function CalendarPage({ today }: { today: string }) {
               >
                 <span className="number">{Number(d.slice(8))}</span>
                 {found.slice(0, found.length > 4 ? 3 : 4).map((i, n) => (
-                  <span key={n} className={`chip ${i.type}${i.type === "reading" && i.done ? " done" : ""}`}>
+                  <span key={n} className={`chip ${i.type}${"done" in i && i.done ? " done" : ""}`}>
                     <i className={`dot ${i.type}`} style={dotColor(i)} />
                     <span>{i.title}</span>
                   </span>

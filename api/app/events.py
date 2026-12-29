@@ -11,7 +11,7 @@ from dateutil import rrule
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import Field, NaiveDatetime, StringConstraints, model_validator
 
-from . import bible, db, travel
+from . import bible, daily, db, travel
 from .common import Body, Text, Title, get_or_404
 
 router = APIRouter(prefix="/api", tags=["calendar"])
@@ -140,14 +140,15 @@ def expand(conn, first: date, last: date) -> list[dict]:
 
 @router.get("/calendar")
 def calendar(first: Annotated[date, Query(alias="from")], last: Annotated[date, Query(alias="to")]):
-    """Everything on the calendar between two dates, inclusive: events, trips, flights and Bible readings."""
+    """Everything on the calendar between two dates, inclusive: events, trips, flights,
+    Bible readings and to-dos."""
     if not timedelta(0) <= last - first <= timedelta(days=400):
         raise HTTPException(422, "Choose a range of up to 400 days, with 'from' before 'to'")
     if first.year < 1900 or last.year > 2200:
         raise HTTPException(422, "Dates must be between 1900 and 2200")
     with db.tx(write=False) as conn:
         items = expand(conn, first, last) + travel.calendar_items(conn, first, last)
-        items += bible.calendar_items(conn, first, last)
+        items += bible.calendar_items(conn, first, last) + daily.calendar_items(conn, first, last)
     return sorted(items, key=lambda i: (i["start"], not i["all_day"], i["title"]))
 
 

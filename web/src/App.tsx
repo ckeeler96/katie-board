@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { BookOpen, CalendarDays, House, Plane, Settings as Gear, Utensils } from "lucide-react";
+import { BookOpen, CalendarDays, House, ListChecks, Plane, Settings as Gear, Utensils } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { type Settings, useGet, useSave } from "./api";
 import { BiblePage } from "./Bible";
 import { CalendarPage } from "./Calendar";
+import { DailyPage } from "./Daily";
 import { HomePage } from "./Home";
 import { MealsPage } from "./Meals";
 import { SettingsPage } from "./SettingsPage";
@@ -13,6 +14,7 @@ const TravelPage = lazy(() => import("./Travel"));
 
 const pages = [
   { id: "home", name: "Home", icon: House },
+  { id: "daily", name: "Daily", icon: ListChecks },
   { id: "calendar", name: "Calendar", icon: CalendarDays },
   { id: "bible", name: "Bible", icon: BookOpen },
   { id: "meals", name: "Meals", icon: Utensils },
@@ -84,6 +86,7 @@ export function App() {
       <main>
         {settings.error && <ErrorText error={settings.error} />}
         {page === "home" && <HomePage name={display_name} today={today} />}
+        {page === "daily" && <DailyPage today={today} />}
         {page === "calendar" && <CalendarPage today={today} />}
         {page === "bible" && <BiblePage today={today} />}
         {page === "meals" && <MealsPage today={today} />}

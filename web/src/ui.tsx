@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef } from "react";
 import type { ApiError } from "./api";
 
@@ -113,5 +113,16 @@ export function DeleteButton(props: { question: string; label?: string; busy?: b
     >
       {props.label ?? "Delete"}
     </button>
+  );
+}
+
+/** Back and forward arrows around a title. The arrows never move, however long the title is. */
+export function Stepper(props: { unit: string; lastReached?: boolean; onStep: (by: 1 | -1) => void; children: ReactNode }) {
+  return (
+    <div className="stepper">
+      <button className="icon-button" aria-label={`Previous ${props.unit}`} onClick={() => props.onStep(-1)}><ChevronLeft /></button>
+      {props.children}
+      <button className="icon-button" aria-label={`Next ${props.unit}`} disabled={props.lastReached} onClick={() => props.onStep(1)}><ChevronRight /></button>
+    </div>
   );
 }

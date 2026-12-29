@@ -2,20 +2,16 @@
 
 ## Order of work
 
-1. **Daily life**
+1. **The rest of daily life**
 2. **Planning and goals**
 3. Everything under "Later", in whatever order Katie likes
 4. **Money**, last of all
 
-Done: Home, Calendar, Bible, Travel, Groceries and meals.
+Done: Home, Calendar, Bible, Travel, Groceries and meals, Habits, Trackers, To-dos, Daily notes.
 
-## Next: daily life
+## Next: the rest of daily life
 
-- [ ] Habits
-- [ ] Trackers: vitamins, water, mood, energy
-- [ ] To-do list
-- [ ] Reminders
-- [ ] A note for each day
+- [ ] Reminders that pop up (due to-dos already show on Home and the calendar)
 - [ ] Focus timer
 - [ ] Skin & Hair: a routine for each day of the week, and a product list
 

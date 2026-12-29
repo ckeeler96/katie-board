@@ -23,7 +23,8 @@ type ItemBase = { id: number; title: string; start: string; end: string; all_day
 export type EventItem = Occurrence & { type: "event"; id: number; occurrence: string; repeats: boolean };
 export type FlightItem = ItemBase & { type: "flight"; trip_id: number | null };
 export type ReadingItem = ItemBase & { type: "reading"; plan: string; done: boolean };
-export type CalendarItem = EventItem | FlightItem | ReadingItem | (ItemBase & { type: "trip" });
+export type TodoItem = ItemBase & { type: "todo"; done: boolean };
+export type CalendarItem = EventItem | FlightItem | ReadingItem | TodoItem | (ItemBase & { type: "trip" });
 
 export type Reading = { id: number; day: string | null; book: string; chapter: number; read_on: string | null };
 export type Plan = {
@@ -90,6 +91,14 @@ export type PlannedMeal = {
   eating_out: boolean; people: number; guests: string; shopped: boolean; to_shop: boolean;
 };
 
+export type Habit = {
+  id: number; name: string; kind: "habit" | "vitamin"; weekdays: number[]; scheduled: boolean; done: boolean;
+  streak: number; week: { day: string; scheduled: boolean; done: boolean }[];
+};
+export type Measures = { day: string; water: number; mood: number | null; energy: number | null };
+export type Day = Measures & { note: string; water_goal: number; habits: Habit[]; recent: Measures[] };
+export type Todo = { id: number; title: string; notes: string; due: string | null; done_on: string | null };
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -119,10 +128,14 @@ export const useGet = <T,>(path: string, options: { refetchInterval?: number; en
 
 type Change = { method: "POST" | "PUT" | "PATCH" | "DELETE"; path: string; body?: unknown };
 
-/** Save a change, then refresh everything on screen, since pages share data. */
-export function useSave<T = unknown>(onSaved?: (result: T) => void) {
+/**
+ * Save a change, then refresh everything on screen, since pages share data.
+ * Changes given the same `queue` name are sent one at a time, in order.
+ */
+export function useSave<T = unknown>(onSaved?: (result: T) => void, queue?: string) {
   const client = useQueryClient();
   return useMutation<T, ApiError, Change>({
+    scope: queue ? { id: queue } : undefined,
     mutationFn: ({ method, path, body }) => api<T>(method, path, body),
     onSuccess: async (result) => {
       await client.invalidateQueries();

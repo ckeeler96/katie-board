@@ -109,6 +109,29 @@ MIGRATIONS = [
     );
     CREATE INDEX meal_plan_day ON meal_plan(day);
     """,
+    """
+    CREATE TABLE habits (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('habit', 'vitamin')),
+        weekdays TEXT NOT NULL
+    );
+    CREATE TABLE habit_log (
+        habit_id INTEGER NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        PRIMARY KEY (habit_id, day)
+    );
+    CREATE TABLE days (
+        day TEXT PRIMARY KEY,
+        water INTEGER NOT NULL, mood INTEGER, energy INTEGER,
+        note TEXT NOT NULL
+    );
+    CREATE TABLE todos (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL, notes TEXT NOT NULL,
+        due TEXT, done_on TEXT
+    );
+    """,
 ]
 
 

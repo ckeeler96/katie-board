@@ -1,10 +1,10 @@
-import { ChevronLeft, ChevronRight, ListPlus, Pencil, Plus, Store as StoreIcon, X } from "lucide-react";
+import { ListPlus, Pencil, Plus, Store as StoreIcon, X } from "lucide-react";
 import { useState } from "react";
 import {
   type Groceries, type GroceryItem, type Meal, type PlannedMeal, type Slot, type Store, useGet, useSave,
 } from "./api";
 import { addDays, dayRange, format, longDay, toDate } from "./dates";
-import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form } from "./ui";
+import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form, Stepper } from "./ui";
 
 export const slots: { id: Slot; name: string }[] = [
   { id: "breakfast", name: "Breakfast" },
@@ -19,6 +19,8 @@ const views = [
 ] as const;
 type View = (typeof views)[number]["id"];
 const VIEW_KEY = "meals-view";
+/** Choose which part of Meals opens next, for links from other pages. */
+export const openMealsAt = (view: View) => localStorage.setItem(VIEW_KEY, view);
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -31,7 +33,7 @@ export function MealsPage({ today }: { today: string }) {
   // Each device reopens where it was left, so the phone can stay on the grocery list.
   const [view, setView] = useState<View>(() => views.find((v) => v.id === localStorage.getItem(VIEW_KEY))?.id ?? "week");
   const show = (next: View) => {
-    localStorage.setItem(VIEW_KEY, next);
+    openMealsAt(next);
     setView(next);
   };
   return (
@@ -56,7 +58,8 @@ export function MealsPage({ today }: { today: string }) {
 type Target = { day: string; slot: Slot; entry?: PlannedMeal };
 
 function Week({ today, onShowList }: { today: string; onShowList: () => void }) {
-  const [first, setFirst] = useState(() => addDays(today, -toDate(today).getDay())); // weeks start on Sunday
+  const thisWeek = addDays(today, -toDate(today).getDay()); // weeks start on Sunday
+  const [first, setFirst] = useState(thisWeek);
   const [target, setTarget] = useState<Target | null>(null);
   const last = addDays(first, 6);
   const plan = useGet<PlannedMeal[]>(`/meal-plan?from=${first}&to=${last}`);
@@ -68,10 +71,9 @@ function Week({ today, onShowList }: { today: string; onShowList: () => void }) 
   };
   return (
     <>
-      <div className="row wrap">
-        <button className="icon-button" aria-label="Previous week" onClick={() => move(-7)}><ChevronLeft /></button>
-        <h2>{dayRange(first, last)}</h2>
-        <button className="icon-button" aria-label="Next week" onClick={() => move(7)}><ChevronRight /></button>
+      <div className="step-head">
+        <button className="button small" onClick={() => setFirst(thisWeek)}>Today</button>
+        <Stepper unit="week" onStep={(by) => move(by * 7)}><h2>{dayRange(first, last)}</h2></Stepper>
         {waiting > 0 && (
           <button
             className="button primary push" disabled={shop.isPending}

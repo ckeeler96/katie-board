@@ -2,7 +2,7 @@
 
 A private, self-hosted life dashboard. It runs on a Mac in Docker and is used from a web browser.
 
-**Ready now:** Home, Calendar, Bible, Meals (with groceries) and Travel.
+**Ready now:** Home, Daily, Calendar, Bible, Meals (with groceries) and Travel.
 **Still to come:** see [backlog.md](backlog.md).
 
 ## Start it (Mac, Apple Silicon or Intel)
@@ -72,6 +72,8 @@ docker compose up -d
 
 ## What it does
 
+- **Daily** – habits and vitamins with streaks, on any days of the week; water, mood and energy; a note
+  for each day; and to-dos, which also show on the calendar when they have a due date.
 - **Calendar** – one-time, all-day and repeating events; change or cancel a single date of a series.
   `GET /api/calendar` also includes trips, flights and Bible readings.
 - **Bible** – one-year plans (choose which book comes next as you go, Genesis to Revelation, or Old and

@@ -1,10 +1,11 @@
 import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { type CalendarItem, type Groceries, type Plan, type PlannedMeal, type TravelMap, useGet } from "./api";
+import { type CalendarItem, type Day, type Groceries, type Plan, type PlannedMeal, type Todo, type TravelMap, useGet } from "./api";
 import { ReadingList } from "./Bible";
 import { ItemDialog, ItemRow, useItemDialog } from "./Calendar";
 import { addDays, covers, dayRange, longDay, shortDay } from "./dates";
-import { mealDetail, slots } from "./Meals";
+import { HabitRow, TodoRow } from "./Daily";
+import { mealDetail, openMealsAt, slots } from "./Meals";
 import { ErrorText } from "./ui";
 
 function useNow() {
@@ -40,14 +41,18 @@ export function HomePage({ name, today }: { name: string; today: string }) {
   const travel = useGet<TravelMap>("/travel/map");
   const meals = useGet<PlannedMeal[]>(`/meal-plan?from=${today}&to=${today}`);
   const groceries = useGet<Groceries>("/groceries");
+  const daily = useGet<Day>(`/daily/${today}`);
+  const todos = useGet<Todo[]>("/todos");
   const dialog = useItemDialog();
 
   const hour = now.getHours();
   const greeting = hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 17 ? "Good afternoon" : "Good evening";
-  const items = (calendar.data ?? []).filter((i) => i.type !== "reading");
+  const items = (calendar.data ?? []).filter((i) => i.type !== "reading" && i.type !== "todo");
   const todays = items.filter((i) => covers(i, today));
   const later = items.filter((i) => !covers(i, today)).slice(0, 6);
   const trip = travel.data?.next_trip;
+  const habits = daily.data?.habits.filter((h) => h.scheduled) ?? [];
+  const due = todos.data?.filter((t) => (t.done_on ? t.done_on === today : t.due && t.due <= today)) ?? [];
   const toBuy = groceries.data?.items.filter((i) => !i.checked_at).length;
 
   return (
@@ -59,20 +64,39 @@ export function HomePage({ name, today }: { name: string; today: string }) {
         </div>
         <Sky now={now} />
       </section>
-      <ErrorText error={calendar.error ?? plans.error ?? travel.error ?? meals.error ?? groceries.error} />
+      <ErrorText error={calendar.error ?? plans.error ?? travel.error ?? meals.error ?? groceries.error ?? daily.error ?? todos.error} />
       <div className="home-grid">
-        <section className="card">
-          <header className="card-head">
-            <h2>Today</h2>
-            <button className="button small" onClick={() => dialog.add(today)}><Plus size={16} /> Event</button>
-          </header>
-          {calendar.data && !todays.length && <p className="muted">Nothing on the calendar today.</p>}
-          <ul className="list">{todays.map((i) => <ItemRow key={key(i)} item={i} onOpen={dialog.open} />)}</ul>
-          {later.length > 0 && <h3>Coming up</h3>}
-          <ul className="list">
-            {later.map((i) => <ItemRow key={key(i)} item={i} onOpen={dialog.open} when={shortDay(i.start)} />)}
-          </ul>
-        </section>
+        <div className="stack">
+          <section className="card">
+            <header className="card-head">
+              <h2>Today</h2>
+              <button className="button small" onClick={() => dialog.add(today)}><Plus size={16} /> Event</button>
+            </header>
+            {calendar.data && !todays.length && <p className="muted">Nothing on the calendar today.</p>}
+            <ul className="list">{todays.map((i) => <ItemRow key={key(i)} item={i} onOpen={dialog.open} />)}</ul>
+            {later.length > 0 && <h3>Coming up</h3>}
+            <ul className="list">
+              {later.map((i) => <ItemRow key={key(i)} item={i} onOpen={dialog.open} when={shortDay(i.start)} />)}
+            </ul>
+          </section>
+          <section className="card">
+            <header className="card-head">
+              <h2>To do</h2>
+              <a href="#daily">See all</a>
+            </header>
+            {todos.data && !due.length && <p className="muted">Nothing due today.</p>}
+            <ul className="list">{due.map((t) => <TodoRow key={t.id} todo={t} today={today} />)}</ul>
+          </section>
+          {habits.length > 0 && (
+            <section className="card">
+              <header className="card-head">
+                <h2>Habits</h2>
+                <a href="#daily">{habits.filter((h) => h.done).length} of {habits.length}</a>
+              </header>
+              <ul className="list">{habits.map((h) => <HabitRow key={h.id} habit={h} day={today} />)}</ul>
+            </section>
+          )}
+        </div>
         <div className="stack">
           {plans.data?.map((plan) => (
             <section className="card" key={plan.id}>
@@ -93,9 +117,11 @@ export function HomePage({ name, today }: { name: string; today: string }) {
           <section className="card">
             <header className="card-head">
               <h2>Today's meals</h2>
-              <a href="#meals">{toBuy ? `${toBuy} to buy` : "This week"}</a>
+              <a href="#meals" onClick={() => openMealsAt("groceries")}>{toBuy ? `${toBuy} to buy` : "Groceries"}</a>
             </header>
-            {meals.data?.length === 0 && <p className="muted">Nothing planned to eat yet.</p>}
+            {meals.data?.length === 0 && (
+              <p className="muted">Nothing planned yet. <a href="#meals" onClick={() => openMealsAt("week")}>Plan the week</a></p>
+            )}
             <ul className="list">
               {slots.flatMap((s) => (meals.data ?? []).filter((m) => m.slot === s.id).map((m) => (
                 <li key={m.id} className="today-meal">

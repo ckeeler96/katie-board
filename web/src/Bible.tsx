@@ -2,7 +2,7 @@ import { closestCenter, DndContext, type DragEndEvent, MouseSensor, TouchSensor,
 import { arrayMove, rectSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ExternalLink, Flame, Pencil, Plus, Settings2 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { type Book, type Note, type Plan, type PlanDetail, type Reading, useGet, useSave } from "./api";
 import { addDays, format, shortDay } from "./dates";
 import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form } from "./ui";
@@ -211,10 +211,10 @@ function Ring({ percent }: { percent: number }) {
 function WhatsNext({ plan }: { plan: PlanDetail }) {
   const unread = plan.readings.filter((r) => !r.read_on);
   const saved = [...new Set(unread.map((r) => r.book))];
-  const savedKey = saved.join();
-  const [order, setOrder] = useState(saved);
-  const save = useSave();
-  useEffect(() => setOrder(savedKey.split(",")), [savedKey, save.isError]);
+  // Bubbles stay movable while a move is being saved. The newest arrangement shows until the last save is done.
+  const [moved, setMoved] = useState<string[] | null>(null);
+  const order = moved ?? saved;
+  const save = useSave(undefined, `book-order-${plan.id}`);
   // A short press-and-hold on touch screens keeps normal scrolling working.
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -234,8 +234,11 @@ function WhatsNext({ plan }: { plan: PlanDetail }) {
 
   const apply = (books: string[]) => {
     if (books.join() === order.join()) return;
-    setOrder(books);
-    save.mutate({ method: "PUT", path: `/bible/plans/${plan.id}/order`, body: { books } });
+    setMoved(books);
+    save.mutate(
+      { method: "PUT", path: `/bible/plans/${plan.id}/order`, body: { books } },
+      { onSettled: () => setMoved(null) }, // only runs for the newest move
+    );
   };
   const started = plan.readings.some((r) => r.read_on && r.book === order[0]);
   const makeNext = (book: string) => {
@@ -257,7 +260,7 @@ function WhatsNext({ plan }: { plan: PlanDetail }) {
         <SortableContext items={order} strategy={rectSortingStrategy}>
           <div className="bubbles">
             {order.map((book, i) => (
-              <BookBubble key={book} book={book} first={i === 0} disabled={save.isPending} onTap={() => makeNext(book)} />
+              <BookBubble key={book} book={book} first={i === 0} onTap={() => makeNext(book)} />
             ))}
           </div>
         </SortableContext>
@@ -267,8 +270,8 @@ function WhatsNext({ plan }: { plan: PlanDetail }) {
   );
 }
 
-function BookBubble(props: { book: string; first: boolean; disabled: boolean; onTap: () => void }) {
-  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: props.book, disabled: props.disabled });
+function BookBubble(props: { book: string; first: boolean; onTap: () => void }) {
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: props.book });
   return (
     <button
       ref={setNodeRef}
