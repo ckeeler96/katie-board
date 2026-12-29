@@ -7,7 +7,6 @@ services:
       - "${PORT:-8080}:8000"
     environment:
       APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in the .env file}
-      TIMEZONE: ${TIMEZONE:?Set TIMEZONE in the .env file}
       LIVE_FLIGHTS: ${LIVE_FLIGHTS:-true}
     volumes:
       - data:/data

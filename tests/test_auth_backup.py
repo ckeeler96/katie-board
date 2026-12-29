@@ -47,24 +47,23 @@ def test_session_survives_restart_but_not_password_change(api, monkeypatch):
         assert again.get("/api/settings").status_code == 401
 
 
-@pytest.mark.parametrize("name,value", [("APP_PASSWORD", "short"), ("TIMEZONE", "Chicago")])
-def test_bad_configuration_stops_startup(env, monkeypatch, name, value):
-    monkeypatch.setenv(name, value)
+def test_short_password_stops_startup(env, monkeypatch):
+    monkeypatch.setenv("APP_PASSWORD", "short")
 
     async def start():
         async with lifespan(app):
             pass
 
-    with pytest.raises(SystemExit, match=name):
+    with pytest.raises(SystemExit, match="APP_PASSWORD"):
         asyncio.run(start())
 
 
 def test_settings(api, clock):
-    clock("2027-01-02T03:00")  # still January 1 in Chicago
+    clock("2027-01-02T03:00")  # still January 1 in New York
     assert api.get("/api/settings").json() == {
-        "display_name": None, "timezone": "America/Chicago", "today": "2027-01-01"}
-    changed = api.patch("/api/settings", json={"display_name": "Katie", "timezone": "Europe/Paris"}).json()
-    assert changed == {"display_name": "Katie", "timezone": "Europe/Paris", "today": "2027-01-02"}
+        "display_name": "Katie", "timezone": "America/New_York", "today": "2027-01-01"}
+    changed = api.patch("/api/settings", json={"display_name": "Kate", "timezone": "Europe/Paris"}).json()
+    assert changed == {"display_name": "Kate", "timezone": "Europe/Paris", "today": "2027-01-02"}
     assert api.patch("/api/settings", json={"timezone": "Mars"}).status_code == 422
 
 

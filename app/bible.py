@@ -31,10 +31,20 @@ def spread(items: list, days: int) -> list[tuple[int, object]]:
 class YearPlan(Body):
     name: Title = "Bible in a year"
     start_date: date
-    reading_order: Literal["canonical", "mixed"] = Field(
+    reading_order: Literal["canonical", "mixed", "custom"] = Field(
         "canonical",
-        description="canonical: Genesis to Revelation. mixed: Old Testament daily, with New Testament most days.",
+        description="canonical: Genesis to Revelation. mixed: Old Testament daily, with New Testament most days."
+        " custom: pick which book comes next.",
     )
+    first_books: list[Book] = Field([], description="custom only: books to start with; the rest follow in Bible order")
+
+    @model_validator(mode="after")
+    def check_first_books(self):
+        if self.first_books and self.reading_order != "custom":
+            raise ValueError("Choosing the first books needs the custom order")
+        if len(set(self.first_books)) != len(self.first_books):
+            raise ValueError("Each book can be listed once")
+        return self
 
 
 class BookPlan(Body):
@@ -48,6 +58,10 @@ class BookPlan(Body):
         if len(set(self.books)) != len(self.books):
             raise ValueError("Each book can be listed once")
         return self
+
+
+class BookOrder(Body):
+    books: list[Book] = Field(min_length=1, max_length=66, description="Every unfinished book, in the new order")
 
 
 class PlanChange(Body):
@@ -141,13 +155,14 @@ def list_books():
 
 @router.post("/plans/year", status_code=201)
 def create_year_plan(body: YearPlan):
-    if body.reading_order == "canonical":
-        scheduled = spread(chapters(BOOKS), YEAR_DAYS)
+    if body.reading_order != "mixed":
+        books = [*body.first_books, *(b for b in BOOKS if b not in body.first_books)]
+        scheduled = spread(chapters(books), YEAR_DAYS)
     else:
         both = spread(chapters(OLD_TESTAMENT), YEAR_DAYS) + spread(chapters(NEW_TESTAMENT), YEAR_DAYS)
         scheduled = sorted(both, key=lambda item: item[0])  # stable: Old Testament first each day
     end = body.start_date + timedelta(days=YEAR_DAYS - 1)
-    return _create({**body.model_dump(), "kind": "year", "end_date": end.isoformat()}, scheduled)
+    return _create({**body.model_dump(exclude={"first_books"}), "kind": "year", "end_date": end.isoformat()}, scheduled)
 
 
 @router.post("/plans/book", status_code=201)
@@ -215,6 +230,33 @@ def mark_readings(plan_id: int, body: Mark):
             sql, value = "UPDATE bible_readings SET read_on = coalesce(read_on, ?) WHERE id = ?", now.isoformat()
         conn.executemany(sql, [(value, i) for i in ids])
         return _summary(conn, plan)
+
+
+@router.put("/plans/{plan_id}/order")
+def reorder_books(plan_id: int, body: BookOrder):
+    """Choose what comes next. Unread chapters move into the new book order, starting with the
+    earliest unread day. The daily amount, and everything already read, stay as they are."""
+    with db.tx() as conn:
+        plan = get_or_404(conn, "bible_plans", plan_id)
+        if plan["reading_order"] == "mixed":
+            raise HTTPException(422, "This plan reads both Testaments side by side, so its books can't be reordered")
+        unread = conn.execute(
+            "SELECT id, seq, day, book, chapter FROM bible_readings WHERE plan_id = ? AND read_on IS NULL"
+            " ORDER BY seq", [plan_id],
+        ).fetchall()
+        if sorted(body.books) != sorted({r["book"] for r in unread}):
+            raise HTTPException(409, "The plan has changed since this list was loaded. Refresh and try again")
+        slots = [(r["seq"], r["day"]) for r in unread]
+        ordered = sorted(unread, key=lambda r: (body.books.index(r["book"]), r["chapter"]))
+        # Step aside first so no two rows share a position part-way through.
+        conn.executemany("UPDATE bible_readings SET seq = -1 - seq WHERE id = ?", [(r["id"],) for r in unread])
+        conn.executemany(
+            "UPDATE bible_readings SET seq = ?, day = ? WHERE id = ?",
+            [(seq, day, r["id"]) for (seq, day), r in zip(slots, ordered)],
+        )
+        if plan["kind"] == "year":
+            db.update(conn, "bible_plans", plan_id, {"reading_order": "custom"})
+        return _summary(conn, get_or_404(conn, "bible_plans", plan_id))
 
 
 @router.post("/plans/{plan_id}/reschedule")

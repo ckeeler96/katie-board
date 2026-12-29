@@ -1,0 +1,520 @@
+import { closestCenter, DndContext, type DragEndEvent, MouseSensor, TouchSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { arrayMove, rectSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { ExternalLink, Flame, Pencil, Plus, Settings2 } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
+import { type Book, type Note, type Plan, type PlanDetail, type Reading, useGet, useSave } from "./api";
+import { addDays, format, shortDay } from "./dates";
+import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form } from "./ui";
+
+/** The ESV is copyrighted, so chapters open on Crossway's own site. */
+const esvLink = (book: string, chapter: number) =>
+  `https://www.esv.org/${book.replaceAll(" ", "+")}+${chapter}/`;
+
+const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
+
+function ReadingRow({ planId, reading, when }: { planId: number; reading: Reading; when?: string }) {
+  const save = useSave();
+  const name = `${reading.book} ${reading.chapter}`;
+  const read = save.isPending ? !reading.read_on : !!reading.read_on;
+  return (
+    <li className="reading">
+      <Check
+        label={`${name} read`} checked={read} disabled={save.isPending}
+        onChange={() =>
+          save.mutate({
+            method: "POST", path: `/bible/plans/${planId}/mark`,
+            body: { reading_ids: [reading.id], read: !reading.read_on },
+          })
+        }
+      />
+      <span className={read ? "done" : ""}>{name}{when && <small>{when}</small>}</span>
+      <a href={esvLink(reading.book, reading.chapter)} target="_blank" rel="noreferrer" aria-label={`Read ${name} in the ESV`}>
+        ESV <ExternalLink size={13} aria-hidden />
+      </a>
+      <ErrorText error={save.error} />
+    </li>
+  );
+}
+
+/** Today's chapters, or simply the next one when nothing is scheduled for today. */
+export function ReadingList({ plan, today }: { plan: Plan; today: string }) {
+  if (plan.finished) return <p>Finished! {plural(plan.chapters_total, "chapter")} read.</p>;
+  const { readings } = plan.today;
+  if (readings.length)
+    return <ul className="list">{readings.map((r) => <ReadingRow key={r.id} planId={plan.id} reading={r} />)}</ul>;
+  return (
+    <>
+      <p className="muted">
+        {plan.start_date > today ? `Starts ${shortDay(plan.start_date)}. First up:` : "Next up:"}
+      </p>
+      <ul className="list">{plan.next && <ReadingRow planId={plan.id} reading={plan.next} />}</ul>
+    </>
+  );
+}
+
+export function BiblePage({ today }: { today: string }) {
+  const plans = useGet<Plan[]>("/bible/plans");
+  const archived = useGet<Plan[]>("/bible/plans?archived=true");
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [creating, setCreating] = useState(false);
+  const restore = useSave();
+  const plan = plans.data?.find((p) => p.id === chosen) ?? plans.data?.[0];
+
+  return (
+    <>
+      <header className="page-head">
+        <h1>Bible</h1>
+        {plans.data && plans.data.length > 1 && (
+          <div className="tabs">
+            {plans.data.map((p) => (
+              <button key={p.id} aria-pressed={p.id === plan?.id} onClick={() => setChosen(p.id)}>{p.name}</button>
+            ))}
+          </div>
+        )}
+        <button className="button primary push" onClick={() => setCreating(true)}><Plus size={18} /> New plan</button>
+      </header>
+      <ErrorText error={plans.error} />
+      {plan && (
+        <PlanView key={plan.id} planId={plan.id} today={today}>
+          <Notes defaultBook={plan.next?.book} defaultChapter={plan.next?.chapter} />
+        </PlanView>
+      )}
+      {plans.data?.length === 0 && (
+        <section className="card empty">
+          <h2>How would you like to read?</h2>
+          <p>Go through the whole Bible in a year, or study one book at your own pace. You can do both.</p>
+          <button className="button primary" onClick={() => setCreating(true)}>Start a plan</button>
+        </section>
+      )}
+      {plans.data && !plan && <Notes />}
+      {!!archived.data?.length && (
+        <details className="card">
+          <summary>Put away plans ({archived.data.length})</summary>
+          <ul className="list">
+            {archived.data.map((p) => (
+              <li key={p.id} className="row">
+                <span className="grow">{p.name} · {p.percent}%</span>
+                <button
+                  className="button small" disabled={restore.isPending}
+                  onClick={() => restore.mutate({ method: "PATCH", path: `/bible/plans/${p.id}`, body: { archived: false } })}
+                >
+                  Bring back
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {creating && <NewPlan today={today} onClose={() => setCreating(false)} onCreated={setChosen} />}
+    </>
+  );
+}
+
+function PlanView({ planId, today, children }: { planId: number; today: string; children: ReactNode }) {
+  const { data: plan, error } = useGet<PlanDetail>(`/bible/plans/${planId}`);
+  const [editing, setEditing] = useState(false);
+  const save = useSave();
+  if (!plan) return <ErrorText error={error} />;
+
+  const overdue = plan.readings.filter((r) => !r.read_on && r.day && r.day < today);
+  const unreadToday = plan.today.readings.filter((r) => !r.read_on);
+  const canCatchUp = overdue.length > 0 && plan.end_date! >= today;
+  return (
+    <>
+      <section className="card progress-card">
+        <Ring percent={plan.percent} />
+        <div className="grow">
+          <h2>{plan.name}</h2>
+          <p>{plan.chapters_read.toLocaleString()} of {plural(plan.chapters_total, "chapter")}</p>
+          <p className="muted">
+            {plan.start_date > today && `Starts ${shortDay(plan.start_date)}. `}
+            {plan.end_date
+              ? `Finishes ${format(plan.end_date, { month: "long", day: "numeric", year: "numeric" })}.`
+              : "At your own pace."}
+          </p>
+        </div>
+        <div className="streak">
+          <Flame aria-hidden /> <strong>{plan.current_streak}</strong>
+          <span>day streak<small>Best: {plan.longest_streak}</small></span>
+        </div>
+        <button className="icon-button" aria-label="Plan options" onClick={() => setEditing(true)}><Settings2 size={20} /></button>
+      </section>
+      <div className="bible-grid">
+        <div className="stack">
+          <section className="card">
+            <header className="card-head">
+              <h2>{plan.today.readings.length ? "Today" : "Reading"}</h2>
+              {unreadToday.length > 1 && (
+                <button
+                  className="button small" disabled={save.isPending}
+                  onClick={() =>
+                    save.mutate({
+                      method: "POST", path: `/bible/plans/${planId}/mark`,
+                      body: { reading_ids: unreadToday.map((r) => r.id) },
+                    })
+                  }
+                >
+                  Mark all read
+                </button>
+              )}
+            </header>
+            <ReadingList plan={plan} today={today} />
+            {overdue.length > 0 && (
+              <div className="overdue">
+                <p><strong>{plural(overdue.length, "chapter")} to catch up on</strong></p>
+                <div className="row wrap">
+                  {canCatchUp ? (
+                    <button
+                      className="button small" disabled={save.isPending}
+                      onClick={() => save.mutate({ method: "POST", path: `/bible/plans/${planId}/reschedule`, body: {} })}
+                    >
+                      Spread over the days left
+                    </button>
+                  ) : (
+                    <button className="button small" onClick={() => setEditing(true)}>Set a new finish date</button>
+                  )}
+                </div>
+                <details>
+                  <summary>Show them</summary>
+                  <ul className="list">
+                    {overdue.map((r) => <ReadingRow key={r.id} planId={planId} reading={r} when={shortDay(r.day!)} />)}
+                  </ul>
+                </details>
+              </div>
+            )}
+            <ErrorText error={save.error} />
+          </section>
+          {children}
+        </div>
+        {!plan.finished && <WhatsNext plan={plan} />}
+      </div>
+      <Chapters plan={plan} />
+      {editing && <EditPlan plan={plan} today={today} onClose={() => setEditing(false)} />}
+    </>
+  );
+}
+
+function Ring({ percent }: { percent: number }) {
+  const length = 2 * Math.PI * 42;
+  return (
+    <svg className="ring" viewBox="0 0 100 100" role="img" aria-label={`${percent}% read`}>
+      <circle cx="50" cy="50" r="42" />
+      {percent > 0 && <circle className="fill" cx="50" cy="50" r="42" strokeDasharray={`${(length * percent) / 100} ${length}`} />}
+      <text x="50" y="51">{percent}%</text>
+    </svg>
+  );
+}
+
+/* ---------- Choosing which book comes next ---------- */
+
+function WhatsNext({ plan }: { plan: PlanDetail }) {
+  const unread = plan.readings.filter((r) => !r.read_on);
+  const saved = [...new Set(unread.map((r) => r.book))];
+  const savedKey = saved.join();
+  const [order, setOrder] = useState(saved);
+  const save = useSave();
+  useEffect(() => setOrder(savedKey.split(",")), [savedKey, save.isError]);
+  // A short press-and-hold on touch screens keeps normal scrolling working.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
+  );
+
+  if (plan.reading_order === "mixed")
+    return (
+      <section className="card">
+        <h2>What comes next</h2>
+        <p className="muted">
+          This plan reads the Old and New Testaments side by side, so the order is set. To pick your own order,
+          start a plan with “I'll choose as I go”.
+        </p>
+      </section>
+    );
+
+  const apply = (books: string[]) => {
+    if (books.join() === order.join()) return;
+    setOrder(books);
+    save.mutate({ method: "PUT", path: `/bible/plans/${plan.id}/order`, body: { books } });
+  };
+  const started = plan.readings.some((r) => r.read_on && r.book === order[0]);
+  const makeNext = (book: string) => {
+    if (book === order[0]) return;
+    const rest = order.filter((b) => b !== book);
+    apply(started ? [rest[0], book, ...rest.slice(1)] : [book, ...rest]);
+  };
+  const drop = ({ active, over }: DragEndEvent) => {
+    if (over && active.id !== over.id)
+      apply(arrayMove(order, order.indexOf(String(active.id)), order.indexOf(String(over.id))));
+  };
+  return (
+    <section className="card">
+      <h2>What comes next</h2>
+      <p className="muted">
+        {started ? `Tap a book to read it after ${order[0]}.` : "Tap a book to start with it."} Drag to arrange the rest.
+      </p>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={drop}>
+        <SortableContext items={order} strategy={rectSortingStrategy}>
+          <div className="bubbles">
+            {order.map((book, i) => (
+              <BookBubble key={book} book={book} first={i === 0} disabled={save.isPending} onTap={() => makeNext(book)} />
+            ))}
+          </div>
+        </SortableContext>
+      </DndContext>
+      <ErrorText error={save.error} />
+    </section>
+  );
+}
+
+function BookBubble(props: { book: string; first: boolean; disabled: boolean; onTap: () => void }) {
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: props.book, disabled: props.disabled });
+  return (
+    <button
+      ref={setNodeRef}
+      className={`bubble${isDragging ? " dragging" : ""}`}
+      aria-current={props.first || undefined}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      onClick={props.onTap}
+      {...listeners}
+    >
+      {props.book}
+    </button>
+  );
+}
+
+/* ---------- Every chapter ---------- */
+
+function Chapters({ plan }: { plan: PlanDetail }) {
+  const save = useSave();
+  const books = groupByBook(plan.readings);
+  return (
+    <section className="card">
+      <h2>All chapters</h2>
+      <p className="muted">Open a book and tap chapters to mark them read or unread.</p>
+      <ErrorText error={save.error} />
+      <div className="book-list">
+        {[...books].map(([book, readings]) => {
+          const read = readings.filter((r) => r.read_on).length;
+          return (
+            <details key={book}>
+              <summary>
+                {book} <small>{read === readings.length ? "Done" : `${read}/${readings.length}`}</small>
+                <progress max={readings.length} value={read} aria-hidden />
+              </summary>
+              <div className="chapters">
+                {readings.map((r) => (
+                  <button
+                    key={r.id} aria-pressed={!!r.read_on} aria-label={`${book} ${r.chapter}`} disabled={save.isPending}
+                    onClick={() =>
+                      save.mutate({
+                        method: "POST", path: `/bible/plans/${plan.id}/mark`,
+                        body: { reading_ids: [r.id], read: !r.read_on },
+                      })
+                    }
+                  >
+                    {r.chapter}
+                  </button>
+                ))}
+              </div>
+            </details>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function groupByBook(readings: Reading[]) {
+  const books = new Map<string, Reading[]>();
+  for (const r of readings) books.set(r.book, [...(books.get(r.book) ?? []), r]);
+  return books;
+}
+
+/* ---------- Creating and editing plans ---------- */
+
+type Style = "custom" | "canonical" | "mixed" | "book";
+
+function NewPlan(props: { today: string; onClose: () => void; onCreated: (id: number) => void }) {
+  const books = useGet<Book[]>("/bible/books");
+  const [style, setStyle] = useState<Style>("custom");
+  const [start, setStart] = useState(props.today);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [pace, setPace] = useState("");
+  const save = useSave<Plan>((plan) => {
+    props.onCreated(plan.id);
+    props.onClose();
+  });
+  const picks = style === "custom" || style === "book";
+  const submit = () =>
+    style === "book"
+      ? save.mutate({
+          method: "POST", path: "/bible/plans/book",
+          body: { books: picked, start_date: start, chapters_per_day: pace ? Number(pace) : null },
+        })
+      : save.mutate({
+          method: "POST", path: "/bible/plans/year",
+          body: { start_date: start, reading_order: style, first_books: style === "custom" ? picked : [] },
+        });
+  return (
+    <Dialog title="New reading plan" onClose={props.onClose}>
+      <Form submit="Start plan" busy={save.isPending || (style === "book" && !picked.length)} error={save.error} onSubmit={submit}>
+        <Choice<Style>
+          legend="What would you like to read?"
+          value={style}
+          onChange={setStyle}
+          options={[
+            { value: "custom", label: "Bible in a year, I'll choose as I go", hint: "Pick which book comes next, any time" },
+            { value: "canonical", label: "Bible in a year, Genesis to Revelation", hint: "You can still rearrange it later" },
+            { value: "mixed", label: "Bible in a year, Old and New Testament together", hint: "Old Testament daily, New Testament about 5 days a week" },
+            { value: "book", label: "Study a book", hint: "One book or a few" },
+          ]}
+        />
+        {picks && (
+          <fieldset>
+            <legend>{style === "book" ? "Which books?" : "Start with (optional)"}</legend>
+            <p className="muted">{picked.length ? picked.map((b, i) => `${i + 1}. ${b}`).join("  ") : "Tap in the order you want to read them."}</p>
+            <div className="bubbles scroll">
+              {books.data?.map((b) => (
+                <button
+                  key={b.name} type="button" className="bubble" aria-pressed={picked.includes(b.name)}
+                  onClick={() => setPicked(picked.includes(b.name) ? picked.filter((x) => x !== b.name) : [...picked, b.name])}
+                >
+                  {b.name}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        <div className="pair">
+          <Field label="Start on">
+            <input type="date" required value={start} onChange={(e) => setStart(e.target.value)} />
+          </Field>
+          {style === "book" && (
+            <Field label="Chapters a day" hint="Leave empty for your own pace">
+              <input type="number" min={1} max={50} value={pace} onChange={(e) => setPace(e.target.value)} />
+            </Field>
+          )}
+        </div>
+      </Form>
+    </Dialog>
+  );
+}
+
+function EditPlan({ plan, today, onClose }: { plan: Plan; today: string; onClose: () => void }) {
+  const [name, setName] = useState(plan.name);
+  const earliest = plan.start_date > today ? plan.start_date : today;
+  const [end, setEnd] = useState(plan.end_date && plan.end_date >= earliest ? plan.end_date : addDays(earliest, 30));
+  const save = useSave(onClose);
+  const path = `/bible/plans/${plan.id}`;
+  return (
+    <Dialog title="Plan options" onClose={onClose}>
+      <Form submit="Save name" busy={save.isPending} onSubmit={() => save.mutate({ method: "PATCH", path, body: { name } })}>
+        <Field label="Name"><input required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+      </Form>
+      {!plan.finished && (
+        <Form
+          submit="Reschedule" busy={save.isPending}
+          onSubmit={() => save.mutate({ method: "POST", path: `${path}/reschedule`, body: { end_date: end } })}
+        >
+          <Field label="Finish by" hint="Spreads the chapters you haven't read evenly up to this date">
+            <input type="date" required min={earliest} value={end} onChange={(e) => setEnd(e.target.value)} />
+          </Field>
+        </Form>
+      )}
+      <ErrorText error={save.error} />
+      <div className="form-actions">
+        <DeleteButton
+          label="Delete plan" busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })}
+          question={`Delete “${plan.name}” and its progress? Your notes are kept.`}
+        />
+        <button className="button" disabled={save.isPending} onClick={() => save.mutate({ method: "PATCH", path, body: { archived: true } })}>
+          Put away for now
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+/* ---------- Notes ---------- */
+
+function Notes({ defaultBook, defaultChapter }: { defaultBook?: string; defaultChapter?: number }) {
+  const notes = useGet<Note[]>("/bible/notes");
+  const [filter, setFilter] = useState("");
+  const [editing, setEditing] = useState<Partial<Note> | null>(null);
+  const books = [...new Set(notes.data?.map((n) => n.book))];
+  const shown = notes.data?.filter((n) => !filter || n.book === filter) ?? [];
+  return (
+    <section className="card">
+      <header className="card-head">
+        <h2>Notes</h2>
+        {books.length > 1 && (
+          <select aria-label="Show notes for" value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option value="">All books</option>
+            {books.map((b) => <option key={b}>{b}</option>)}
+          </select>
+        )}
+        <button className="button small" onClick={() => setEditing({ book: defaultBook ?? "Genesis", chapter: defaultChapter ?? null })}>
+          <Plus size={16} /> Note
+        </button>
+      </header>
+      <ErrorText error={notes.error} />
+      {notes.data?.length === 0 && <p className="muted">Jot down what stands out as you read.</p>}
+      <div className="notes">
+        {shown.map((n) => (
+          <article key={n.id}>
+            <header>
+              <strong>{n.book} {n.chapter}</strong>
+              <button className="icon-button" aria-label={`Edit note on ${n.book} ${n.chapter ?? ""}`} onClick={() => setEditing(n)}>
+                <Pencil size={15} />
+              </button>
+            </header>
+            <p>{n.body}</p>
+          </article>
+        ))}
+      </div>
+      {editing && <NoteForm note={editing} onClose={() => setEditing(null)} />}
+    </section>
+  );
+}
+
+function NoteForm({ note, onClose }: { note: Partial<Note>; onClose: () => void }) {
+  const books = useGet<Book[]>("/bible/books");
+  const [book, setBook] = useState(note.book!);
+  const [chapter, setChapter] = useState(note.chapter?.toString() ?? "");
+  const [body, setBody] = useState(note.body ?? "");
+  const save = useSave(onClose);
+  const count = books.data?.find((b) => b.name === book)?.chapters ?? 0;
+  return (
+    <Dialog title={note.id ? "Edit note" : "New note"} onClose={onClose}>
+      <Form
+        submit="Save" busy={save.isPending} error={save.error}
+        onSubmit={() =>
+          save.mutate({
+            method: note.id ? "PUT" : "POST", path: note.id ? `/bible/notes/${note.id}` : "/bible/notes",
+            body: { book, chapter: chapter ? Number(chapter) : null, body },
+          })
+        }
+        extra={note.id && (
+          <DeleteButton question="Delete this note?" busy={save.isPending}
+            onDelete={() => save.mutate({ method: "DELETE", path: `/bible/notes/${note.id}` })} />
+        )}
+      >
+        <div className="pair">
+          <Field label="Book">
+            <select value={book} onChange={(e) => { setBook(e.target.value); setChapter(""); }}>
+              {books.data?.map((b) => <option key={b.name}>{b.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Chapter">
+            <select value={chapter} onChange={(e) => setChapter(e.target.value)}>
+              <option value="">Whole book</option>
+              {Array.from({ length: count }, (_, i) => <option key={i}>{i + 1}</option>)}
+            </select>
+          </Field>
+        </div>
+        <Field label="Note"><textarea required autoFocus rows={7} value={body} onChange={(e) => setBody(e.target.value)} /></Field>
+      </Form>
+    </Dialog>
+  );
+}

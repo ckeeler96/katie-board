@@ -131,3 +131,35 @@ def test_notes(api):
     assert api.delete("/api/bible/notes/2").status_code == 204
     for bad in ({"book": "Jude", "chapter": 2, "body": "x"}, {"book": "Jude", "body": ""}):
         assert api.post("/api/bible/notes", json=bad).status_code == 422
+
+
+def test_custom_plan_and_choosing_what_comes_next(api, clock):
+    body = {"start_date": "2027-01-01", "reading_order": "custom", "first_books": ["John", "Ruth"]}
+    assert api.post("/api/bible/plans/year", json=body).json()["today"]["label"] == "John 1–4"
+    before = api.get("/api/bible/plans/1").json()
+    refs = {r["id"]: (r["book"], r["chapter"]) for r in before["readings"]}
+    mark(api, before, before["readings"][:2])  # half of today's reading
+    clock("2027-01-02T18:00")
+
+    left = list(dict.fromkeys(r["book"] for r in before["readings"][2:]))
+    left.remove("Romans")
+    order = {"books": ["Romans", *left]}
+    s = api.put("/api/bible/plans/1/order", json=order).json()
+    assert (s["next"]["book"], s["next"]["chapter"], s["next"]["day"]) == ("Romans", 1, "2027-01-01")
+    after = api.get("/api/bible/plans/1").json()["readings"]
+    assert [(r["id"], r["read_on"]) for r in after[:2]] == [(r["id"], "2027-01-01") for r in before["readings"][:2]]
+    assert {r["id"]: (r["book"], r["chapter"]) for r in after} == refs  # ids still mean the same chapter
+    assert [r["day"] for r in after] == [r["day"] for r in before["readings"]]
+    assert [(r["book"], r["chapter"]) for r in after[17:20]] == [("Romans", 16), ("John", 3), ("John", 4)]
+    assert api.put("/api/bible/plans/1/order", json={"books": ["Romans"]}).status_code == 409
+
+
+def test_order_rules(api):
+    year(api, "mixed")
+    assert api.put("/api/bible/plans/1/order", json={"books": list(BOOKS)}).status_code == 422
+    for bad in ({"reading_order": "canonical", "first_books": ["John"]},
+                {"reading_order": "custom", "first_books": ["John", "John"]}):
+        assert api.post("/api/bible/plans/year", json={"start_date": "2027-01-01"} | bad).status_code == 422
+    api.post("/api/bible/plans/book", json={"books": ["Jude", "Titus"], "start_date": "2027-01-01"})
+    s = api.put("/api/bible/plans/2/order", json={"books": ["Titus", "Jude"]}).json()
+    assert (s["next"]["book"], s["reading_order"]) == ("Titus", None)

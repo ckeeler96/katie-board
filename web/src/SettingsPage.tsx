@@ -1,0 +1,67 @@
+import { useState } from "react";
+import { type Settings, useSave } from "./api";
+import { applyTheme, currentTheme, themes } from "./theme";
+import { Field, Form } from "./ui";
+
+export function SettingsPage({ settings }: { settings: Settings }) {
+  const [name, setName] = useState(settings.display_name);
+  const [theme, setTheme] = useState(currentTheme);
+  const save = useSave();
+  const logout = useSave();
+  return (
+    <>
+      <header className="page-head"><h1>Settings</h1></header>
+      <div className="narrow stack">
+        <section className="card">
+          <h2>Name</h2>
+          <Form
+            submit={save.isSuccess && name === settings.display_name ? "Saved" : "Save"}
+            busy={save.isPending}
+            error={save.error}
+            onSubmit={() => save.mutate({ method: "PATCH", path: "/settings", body: { display_name: name } })}
+          >
+            <Field label="Shown in the greeting">
+              <input required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
+            </Field>
+          </Form>
+        </section>
+        <section className="card">
+          <h2>Color</h2>
+          <p className="muted">Each device remembers its own.</p>
+          <div className="row wrap">
+            {themes.map((t) => (
+              <button
+                key={t.id}
+                className="button swatch"
+                aria-pressed={theme === t.id}
+                onClick={() => {
+                  applyTheme(t.id);
+                  setTheme(t.id);
+                }}
+              >
+                <i style={{ background: t.swatch }} /> {t.name}
+              </button>
+            ))}
+          </div>
+        </section>
+        <section className="card">
+          <h2>Time zone</h2>
+          <p>{settings.timezone.replaceAll("_", " ")}</p>
+          <p className="muted">Follows the laptop whenever the board is open on it.</p>
+        </section>
+        <section className="card">
+          <h2>Backup</h2>
+          <p className="muted">Saves everything on the board to one file. Keep a copy somewhere safe.</p>
+          <a className="button" href="/api/backup" download>Download backup</a>
+        </section>
+        <button
+          className="button"
+          disabled={logout.isPending}
+          onClick={() => logout.mutate({ method: "POST", path: "/logout" })}
+        >
+          Log out
+        </button>
+      </div>
+    </>
+  );
+}

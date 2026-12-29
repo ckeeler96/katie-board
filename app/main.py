@@ -1,14 +1,17 @@
-import os
 from contextlib import asynccontextmanager
-from zoneinfo import available_timezones
+from pathlib import Path
 from typing import Annotated
+from zoneinfo import available_timezones
 
 from fastapi import Depends, FastAPI
-from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator
 
 from . import auth, backup, bible, db, events, travel
 from .common import Body, Title, save_setting, setting, today
+
+
+SITE = Path(__file__).parent.parent / "web" / "dist"
 
 
 def _timezone(name: str) -> str:
@@ -23,10 +26,9 @@ async def lifespan(_: FastAPI):
     auth.init()
     with db.tx() as conn:
         if setting(conn, "timezone") is None:
-            try:
-                save_setting(conn, "timezone", _timezone(os.environ.get("TIMEZONE", "")))
-            except ValueError as error:
-                raise SystemExit(f"TIMEZONE in the .env file: {error}")
+            # Starting values only: the laptop's browser keeps the time zone current from here on.
+            save_setting(conn, "timezone", "America/New_York")
+            save_setting(conn, "display_name", "Katie")
     travel.airports()  # load now so the first request is fast
     yield
 
@@ -67,6 +69,15 @@ def health():
     return {"ok": True}
 
 
-@app.get("/", include_in_schema=False)
-def home():
-    return RedirectResponse("/docs")  # until the front end exists
+class Site(StaticFiles):
+    """The built front end. index.html is always re-checked so updates show up right away."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if not path.startswith("assets"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+if SITE.is_dir():  # absent when only the backend is being developed
+    app.mount("/", Site(directory=SITE, html=True))

@@ -1,0 +1,120 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { BookOpen, CalendarDays, House, Plane, Settings as Gear } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { type Settings, useGet, useSave } from "./api";
+import { BiblePage } from "./Bible";
+import { CalendarPage } from "./Calendar";
+import { HomePage } from "./Home";
+import { SettingsPage } from "./SettingsPage";
+import { ErrorText, Field, Form } from "./ui";
+
+const TravelPage = lazy(() => import("./Travel"));
+
+const pages = [
+  { id: "home", name: "Home", icon: House },
+  { id: "calendar", name: "Calendar", icon: CalendarDays },
+  { id: "bible", name: "Bible", icon: BookOpen },
+  { id: "travel", name: "Travel", icon: Plane },
+  { id: "settings", name: "Settings", icon: Gear },
+];
+
+const pageFromHash = () => {
+  const id = location.hash.slice(1);
+  return pages.some((p) => p.id === id) ? id : "home";
+};
+
+/** iPads call themselves Macs, but unlike a Mac they have a touch screen. */
+const onLaptop = navigator.maxTouchPoints === 0;
+
+/** Keep the board on the laptop's time zone, and refresh everything when the date changes. */
+function useLaptopClock(settings?: Settings) {
+  const client = useQueryClient();
+  const { mutate } = useSave();
+  const sent = useRef("");
+  const today = settings?.today;
+  const lastDay = useRef(today);
+
+  useEffect(() => {
+    if (!settings || !onLaptop) return;
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone === settings.timezone) sent.current = "";
+    else if (zone !== sent.current) {
+      sent.current = zone; // once per change, so a zone the server refuses can't loop
+      mutate({ method: "PATCH", path: "/settings", body: { timezone: zone } });
+    }
+  });
+
+  useEffect(() => {
+    if (lastDay.current && today && lastDay.current !== today) client.invalidateQueries();
+    lastDay.current = today;
+  }, [today, client]);
+}
+
+export function App() {
+  const settings = useGet<Settings>("/settings", { refetchInterval: 60_000 });
+  const [page, setPage] = useState(pageFromHash);
+  useLaptopClock(settings.data);
+
+  useEffect(() => {
+    const change = () => {
+      setPage(pageFromHash());
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
+
+  if (settings.error?.status === 401) return <Login />;
+  if (!settings.data)
+    return <main className="center">{settings.error ? <ErrorText error={settings.error} /> : <p>Loading…</p>}</main>;
+
+  const { today, display_name } = settings.data;
+  return (
+    <div className="shell">
+      <nav aria-label="Main">
+        <p className="brand"><img src="/icon.svg" alt="" width="34" height="34" />{display_name}'s board</p>
+        {pages.map(({ id, name, icon: Icon }) => (
+          <a key={id} href={`#${id}`} aria-current={page === id ? "page" : undefined}>
+            <Icon size={20} aria-hidden /> <span>{name}</span>
+          </a>
+        ))}
+      </nav>
+      <main>
+        {settings.error && <ErrorText error={settings.error} />}
+        {page === "home" && <HomePage name={display_name} today={today} />}
+        {page === "calendar" && <CalendarPage today={today} />}
+        {page === "bible" && <BiblePage today={today} />}
+        {page === "travel" && (
+          <Suspense fallback={<p>Loading the globe…</p>}><TravelPage today={today} /></Suspense>
+        )}
+        {page === "settings" && <SettingsPage settings={settings.data} />}
+      </main>
+    </div>
+  );
+}
+
+function Login() {
+  const [password, setPassword] = useState("");
+  const save = useSave();
+  return (
+    <main className="center">
+      <section className="card login">
+        <img src="/icon.svg" alt="" width="56" height="56" />
+        <h1>Welcome back</h1>
+        <Form
+          submit="Log in"
+          busy={save.isPending}
+          error={save.error}
+          onSubmit={() => save.mutate({ method: "POST", path: "/login", body: { password } })}
+        >
+          <Field label="Password">
+            <input
+              type="password" autoComplete="current-password" autoFocus required
+              value={password} onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+        </Form>
+      </section>
+    </main>
+  );
+}

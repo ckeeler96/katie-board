@@ -13,7 +13,6 @@ PASSWORD = "correct horse"
 def env(monkeypatch, tmp_path):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("APP_PASSWORD", PASSWORD)
-    monkeypatch.setenv("TIMEZONE", "America/Chicago")
     monkeypatch.setenv("LIVE_FLIGHTS", "true")
     auth._failures.clear()
     live._cache.clear()

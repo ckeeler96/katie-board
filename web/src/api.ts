@@ -1,0 +1,117 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+export type Settings = { display_name: string; timezone: string; today: string };
+
+export type Recurrence = {
+  freq: "daily" | "weekly" | "monthly" | "yearly";
+  interval: number;
+  weekdays: number[];
+  until: string | null;
+  count: number | null;
+};
+export type Occurrence = {
+  title: string;
+  notes: string;
+  location: string;
+  color: string | null;
+  all_day: boolean;
+  start: string;
+  end: string;
+};
+export type EventRecord = Occurrence & { id: number; recurrence: Recurrence | null };
+type ItemBase = { id: number; title: string; start: string; end: string; all_day: boolean };
+export type EventItem = Occurrence & { type: "event"; id: number; occurrence: string; repeats: boolean };
+export type FlightItem = ItemBase & { type: "flight"; trip_id: number | null };
+export type ReadingItem = ItemBase & { type: "reading"; plan: string; done: boolean };
+export type CalendarItem = EventItem | FlightItem | ReadingItem | (ItemBase & { type: "trip" });
+
+export type Reading = { id: number; day: string | null; book: string; chapter: number; read_on: string | null };
+export type Plan = {
+  id: number;
+  name: string;
+  kind: "year" | "book";
+  reading_order: "canonical" | "mixed" | "custom" | null;
+  start_date: string;
+  end_date: string | null;
+  archived: boolean;
+  chapters_total: number;
+  chapters_read: number;
+  percent: number;
+  finished: boolean;
+  current_streak: number;
+  longest_streak: number;
+  chapters_overdue: number;
+  today: { label: string; readings: Reading[] };
+  next: Reading | null;
+};
+export type PlanDetail = Plan & { readings: Reading[] };
+export type Book = { name: string; chapters: number; testament: "old" | "new" };
+export type Note = { id: number; book: string; chapter: number | null; body: string; updated_at: string };
+
+export type Airport = {
+  code: string; name: string; city: string; country: string; lat: number; lon: number; timezone: string;
+};
+export type Trip = {
+  id: number; name: string; notes: string; start_date: string; end_date: string;
+  status: "upcoming" | "current" | "past"; days_until: number;
+};
+export type Status = "been" | "planned";
+export type Flight = {
+  id: number; trip_id: number | null; flight_number: string | null; callsign: string | null;
+  origin: Airport; destination: Airport; departs_local: string; arrives_local: string;
+  departs_utc: string; arrives_utc: string; duration_minutes: number; distance_km: number;
+  notes: string; status: Status;
+};
+export type Place = {
+  id: number; trip_id: number | null; name: string; country: string; lat: number; lon: number; status: Status;
+};
+export type TravelMap = {
+  routes: Flight[]; places: Place[]; countries: Record<string, Status>; next_trip: Trip | null;
+  totals: { flights_taken: number; km_flown: number; countries_been: number };
+};
+export type Live = {
+  flight_id: number; phase: "scheduled" | "en_route" | "landed"; tracking: "live" | "estimated" | "none";
+  position: { lat: number; lon: number; altitude_ft?: number | null; speed_kt?: number | null } | null;
+  progress: number; message: string | null; attribution?: string;
+};
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "Can't reach the board. Check that Docker Desktop is running on the Mac.");
+  }
+  if (response.ok) return response.status === 204 ? (undefined as T) : response.json();
+  const detail = await response.json().then((b) => b.detail, () => null);
+  const message = typeof detail === "string" ? detail : detail?.[0]?.msg?.replace("Value error, ", "");
+  throw new ApiError(response.status, message ?? "Something went wrong. Please try again.");
+}
+
+/** Read data. The path doubles as its cache key. */
+export const useGet = <T,>(path: string, options: { refetchInterval?: number; enabled?: boolean } = {}) =>
+  useQuery<T, ApiError>({ queryKey: [path], queryFn: () => api<T>("GET", path), ...options });
+
+type Change = { method: "POST" | "PUT" | "PATCH" | "DELETE"; path: string; body?: unknown };
+
+/** Save a change, then refresh everything on screen, since pages share data. */
+export function useSave<T = unknown>(onSaved?: (result: T) => void) {
+  const client = useQueryClient();
+  return useMutation<T, ApiError, Change>({
+    mutationFn: ({ method, path, body }) => api<T>(method, path, body),
+    onSuccess: async (result) => {
+      await client.invalidateQueries();
+      onSaved?.(result);
+    },
+  });
+}
