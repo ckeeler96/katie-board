@@ -1,9 +1,10 @@
 import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { type CalendarItem, type Plan, type TravelMap, useGet } from "./api";
+import { type CalendarItem, type Groceries, type Plan, type PlannedMeal, type TravelMap, useGet } from "./api";
 import { ReadingList } from "./Bible";
 import { ItemDialog, ItemRow, useItemDialog } from "./Calendar";
 import { addDays, covers, dayRange, longDay, shortDay } from "./dates";
+import { mealDetail, slots } from "./Meals";
 import { ErrorText } from "./ui";
 
 function useNow() {
@@ -37,6 +38,8 @@ export function HomePage({ name, today }: { name: string; today: string }) {
   const calendar = useGet<CalendarItem[]>(`/calendar?from=${today}&to=${addDays(today, 14)}`);
   const plans = useGet<Plan[]>("/bible/plans");
   const travel = useGet<TravelMap>("/travel/map");
+  const meals = useGet<PlannedMeal[]>(`/meal-plan?from=${today}&to=${today}`);
+  const groceries = useGet<Groceries>("/groceries");
   const dialog = useItemDialog();
 
   const hour = now.getHours();
@@ -45,6 +48,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
   const todays = items.filter((i) => covers(i, today));
   const later = items.filter((i) => !covers(i, today)).slice(0, 6);
   const trip = travel.data?.next_trip;
+  const toBuy = groceries.data?.items.filter((i) => !i.checked_at).length;
 
   return (
     <>
@@ -55,7 +59,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
         </div>
         <Sky now={now} />
       </section>
-      <ErrorText error={calendar.error ?? plans.error ?? travel.error} />
+      <ErrorText error={calendar.error ?? plans.error ?? travel.error ?? meals.error ?? groceries.error} />
       <div className="home-grid">
         <section className="card">
           <header className="card-head">
@@ -86,6 +90,21 @@ export function HomePage({ name, today }: { name: string; today: string }) {
               <a className="button" href="#bible">Choose a plan</a>
             </section>
           )}
+          <section className="card">
+            <header className="card-head">
+              <h2>Today's meals</h2>
+              <a href="#meals">{toBuy ? `${toBuy} to buy` : "This week"}</a>
+            </header>
+            {meals.data?.length === 0 && <p className="muted">Nothing planned to eat yet.</p>}
+            <ul className="list">
+              {slots.flatMap((s) => (meals.data ?? []).filter((m) => m.slot === s.id).map((m) => (
+                <li key={m.id} className="today-meal">
+                  <small>{s.name}</small>
+                  <span>{m.title}{mealDetail(m) && <small>{mealDetail(m)}</small>}</span>
+                </li>
+              )))}
+            </ul>
+          </section>
           <section className="card trip-card">
             {trip ? (
               <>

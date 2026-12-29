@@ -150,6 +150,34 @@ progress::-moz-progress-bar { background: var(--accent); }
 .notes article header { display: flex; align-items: center; justify-content: space-between; }
 .notes p, .notes-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* Meals */
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.week .card { padding: 14px 10px; gap: 10px; border-radius: 16px; border: 2px solid transparent; }
+.week .card[aria-current] { border-color: var(--accent); }
+.week h3 { margin: 0; display: flex; align-items: center; gap: 4px; }
+.slot header { display: flex; align-items: center; justify-content: space-between; }
+.slot .icon-button { width: 32px; height: 32px; }
+.planned-meal { display: block; width: 100%; padding: 8px 10px; margin-bottom: 5px; border: 0; border-radius: 10px; background: var(--tint); text-align: left; font-weight: 550; overflow-wrap: anywhere; }
+.planned-meal small { display: block; font-weight: 400; }
+.planned-meal.out { background: #fdf3dd; }
+.planned-meal:hover { filter: brightness(.96); }
+.today-meal { display: grid; grid-template-columns: 84px 1fr; align-items: baseline; padding: 9px 0; }
+.today-meal > span { font-weight: 550; overflow-wrap: anywhere; } .today-meal span small { display: block; font-weight: 400; }
+.add-item { grid-template-columns: minmax(0, 1fr) 100px auto; gap: 8px; }
+.store-group { display: grid; gap: 4px; }
+.store-group + .store-group { padding-top: 16px; border-top: 2px solid var(--line); }
+.store-group h3 { margin-top: 8px; color: var(--muted); font-size: .92rem; }
+.grocery { display: flex; flex-wrap: wrap; align-items: center; }
+.grocery label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 9px 0; cursor: pointer; }
+.grocery label > span { overflow-wrap: anywhere; } .grocery label > .muted { margin-left: auto; text-align: right; }
+.store-row { padding: 8px 0; }
+.recipe-card { border: 0; text-align: left; gap: 4px; } .recipe-card strong { font-size: 1.12rem; }
+.recipe-card:hover { box-shadow: inset 0 0 0 2px var(--hill); }
+.recipe .list li { padding: 7px 0; } .recipe h3 { margin: 0; }
+.search { max-width: 340px; }
+.name-serves { display: grid; grid-template-columns: minmax(0, 1fr) 90px; gap: 14px; }
+.ingredient { display: grid; grid-template-columns: minmax(0, 1fr) 100px 40px; gap: 6px; }
+
 /* Travel */
 .world { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 32px; align-items: center; padding: 28px; border-radius: 24px; background: var(--side); color: #fff; --tint: #ffffff2b; }
 .world small, .world .icon-button { color: inherit; }
@@ -203,6 +231,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
 .results small { display: block; }
 
 @media (max-width: 1050px) {
+  .week { grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
   .calendar-layout { grid-template-columns: minmax(0, 1fr); }
   .shell { grid-template-columns: 200px minmax(0, 1fr); }
   .shell > main { padding: 24px; }
@@ -212,7 +241,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
   .shell { display: block; }
   .shell > main { padding: 16px 14px calc(92px + env(safe-area-inset-bottom)); gap: 14px; }
   nav { position: fixed; inset: auto 0 0; z-index: 5; height: auto; flex-direction: row; justify-content: space-around; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
-  nav a { flex: 1; flex-direction: column; gap: 2px; padding: 7px 2px; font-size: .75rem; }
+  nav a { flex: 1; min-width: 0; flex-direction: column; gap: 2px; padding: 7px 0; font-size: .72rem; }
   nav a:last-child { margin: 0; }
   .brand { display: none; }
   .home-grid, .bible-grid, .world { grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -226,6 +255,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
   .ring { width: 88px; }
   .streak { width: 100%; }
   .world { padding: 18px; }
+  .week .card { padding: 14px 16px; }
   .month { gap: 3px; } .month b { padding: 0; text-align: center; font-size: .78rem; }
   .cell { min-height: 58px; padding: 3px; flex-flow: row wrap; justify-content: center; align-content: start; border-radius: 10px; }
   .cell .number { width: 100%; height: 26px; }

@@ -17,7 +17,8 @@ def test_every_data_route_needs_login(anon):
         for method in methods:
             if path not in open_paths:
                 url = path.replace("{occurrence}", "2027-01-01T00:00:00")
-                for name in ("event_id", "plan_id", "note_id", "trip_id", "flight_id", "place_id"):
+                for name in ("event_id", "plan_id", "note_id", "trip_id", "flight_id", "place_id",
+                             "item_id", "store_id", "meal_id", "entry_id"):
                     url = url.replace("{%s}" % name, "1")
                 assert anon.request(method, url).status_code == 401, (method, path)
                 checked += 1
@@ -104,6 +105,7 @@ def test_newer_data_is_refused(env):
 
 def test_updates_keep_data_and_save_a_copy_first(api, monkeypatch, tmp_path):
     api.post("/api/travel/trips", json={"name": "Keep", "start_date": "2027-02-01", "end_date": "2027-02-02"})
+    before = len(db.MIGRATIONS)
     monkeypatch.setattr(db, "MIGRATIONS", [*db.MIGRATIONS, "ALTER TABLE trips ADD COLUMN extra TEXT"])
     db.migrate()
     db.migrate()  # nothing left to do, so no second copy
@@ -112,5 +114,5 @@ def test_updates_keep_data_and_save_a_copy_first(api, monkeypatch, tmp_path):
     [saved] = (tmp_path / "before-updates").iterdir()
     copy = sqlite3.connect(saved)
     assert copy.execute("SELECT name FROM trips").fetchone() == ("Keep",)
-    assert copy.execute("PRAGMA user_version").fetchone() == (1,)
+    assert copy.execute("PRAGMA user_version").fetchone() == (before,)
     copy.close()

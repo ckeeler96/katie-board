@@ -71,6 +71,44 @@ MIGRATIONS = [
         CHECK (trip_id IS NOT NULL OR status IS NOT NULL)
     );
     """,
+    """
+    CREATE TABLE stores (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE);
+    CREATE TABLE grocery_items (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL COLLATE NOCASE, quantity TEXT NOT NULL, section TEXT NOT NULL,
+        store_id INTEGER REFERENCES stores(id) ON DELETE SET NULL,
+        checked_at TEXT
+    );
+    CREATE TABLE grocery_known (
+        name TEXT PRIMARY KEY COLLATE NOCASE,
+        section TEXT NOT NULL,
+        store_id INTEGER REFERENCES stores(id) ON DELETE SET NULL
+    );
+    CREATE TABLE meals (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        serves INTEGER NOT NULL,
+        steps TEXT NOT NULL, notes TEXT NOT NULL
+    );
+    CREATE TABLE meal_ingredients (
+        meal_id INTEGER NOT NULL REFERENCES meals(id) ON DELETE CASCADE,
+        seq INTEGER NOT NULL,
+        name TEXT NOT NULL, quantity TEXT NOT NULL,
+        PRIMARY KEY (meal_id, seq)
+    );
+    CREATE TABLE meal_plan (
+        id INTEGER PRIMARY KEY,
+        day TEXT NOT NULL,
+        slot TEXT NOT NULL CHECK (slot IN ('breakfast', 'lunch', 'dinner', 'snack')),
+        meal_id INTEGER REFERENCES meals(id) ON DELETE SET NULL,
+        title TEXT NOT NULL,
+        eating_out INTEGER NOT NULL,
+        people INTEGER NOT NULL,
+        guests TEXT NOT NULL,
+        shopped INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX meal_plan_day ON meal_plan(day);
+    """,
 ]
 
 

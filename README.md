@@ -2,8 +2,8 @@
 
 A private, self-hosted life dashboard. It runs on a Mac in Docker and is used from a web browser.
 
-**Ready now:** Home, Calendar, Bible and Travel.
-**Still to come:** Habits, Money, Groceries and meals, Notebook, Skin & Hair.
+**Ready now:** Home, Calendar, Bible, Meals (with groceries) and Travel.
+**Still to come:** see [backlog.md](backlog.md).
 
 ## Start it (Mac, Apple Silicon or Intel)
 
@@ -78,6 +78,9 @@ docker compose up -d
   New Testament together) and studies of individual books, paced or not. Progress, streaks, catch-up
   rescheduling and notes. Uses the 66-book Protestant canon. The ESV is copyrighted, so each chapter
   links to esv.org instead of including the text.
+- **Meals** – saved recipes with ingredients and steps, and a week plan that can include guests and
+  eating out. One tap adds the week's ingredients to the grocery list, scaled to the number of people.
+  There is one grocery list, split by store and section, and it remembers where each thing goes.
 - **Travel** – trips, flights, places, and `GET /api/travel/map` for the globe.
   `GET /api/travel/flights/{id}/live` gives the plane's position.
 

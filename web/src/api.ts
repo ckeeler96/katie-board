@@ -75,6 +75,21 @@ export type Live = {
   progress: number; message: string | null; attribution?: string;
 };
 
+export type Store = { id: number; name: string };
+export type GroceryItem = {
+  id: number; name: string; quantity: string; section: string; store_id: number | null; checked_at: string | null;
+};
+export type Groceries = { sections: string[]; stores: Store[]; items: GroceryItem[] };
+export type Meal = {
+  id: number; name: string; serves: number; steps: string; notes: string;
+  ingredients: { name: string; quantity: string }[];
+};
+export type Slot = "breakfast" | "lunch" | "dinner" | "snack";
+export type PlannedMeal = {
+  id: number; day: string; slot: Slot; meal_id: number | null; title: string;
+  eating_out: boolean; people: number; guests: string; shopped: boolean; to_shop: boolean;
+};
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
