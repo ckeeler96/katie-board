@@ -2,6 +2,7 @@
 import os
 import sqlite3
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 
 MIGRATIONS = [
@@ -106,10 +107,23 @@ def migrate() -> None:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         if version > len(MIGRATIONS):
             raise SystemExit("This data was saved by a newer version of the app. Update the app first.")
+        if 0 < version < len(MIGRATIONS):
+            _keep_copy(conn, version)
         for number, sql in enumerate(MIGRATIONS[version:], start=version + 1):
             conn.executescript(f"BEGIN; {sql}; PRAGMA user_version = {number}; COMMIT;")
     finally:
         conn.close()
+
+
+def _keep_copy(conn: sqlite3.Connection, version: int) -> None:
+    """Before an update changes the database, save it as it was."""
+    folder = path().parent / "before-updates"
+    folder.mkdir(exist_ok=True)
+    copy = sqlite3.connect(folder / f"katie-board-v{version}-{datetime.now():%Y-%m-%d-%H%M%S}.db")
+    try:
+        conn.backup(copy)
+    finally:
+        copy.close()
 
 
 def insert(conn, table: str, values: dict) -> int:

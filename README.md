@@ -41,27 +41,32 @@ must be awake for other devices to reach it.
 
 ## Data comes in, not out
 
-Everything is stored on the Mac. The app makes one kind of outside request: near the time of a
+Everything is stored in the `data` folder on the Mac. The app makes one kind of outside request: near the time of a
 flight, it sends that flight's callsign to adsb.lol to look up the plane's position. There is no
 analytics or tracking, and the page is blocked from contacting any other server. ESV links open
 esv.org only when clicked.
 
 ## Day to day
 
-- **Stop:** `docker compose down`. Data is kept. Adding `-v` **deletes all data**.
 - **Update:** `git pull && docker compose up -d --build`
+- **Stop:** `docker compose down`
 - **Change the password:** edit `.env`, then `docker compose up -d`. Every device is signed out.
 - **Time zone:** starts as Eastern, then follows the laptop whenever the board is open on it.
   Phones and iPads never change it.
 
-## Back up and restore
+## Where the data lives
 
-Settings → **Download backup** saves everything as one file.
-To restore, replacing all current data:
+Everything Katie enters is in the `data` folder here, outside the containers. Updating, rebuilding or
+removing the containers doesn't touch it, and Git ignores it, so `git pull` doesn't either. When an
+update needs to change the database, a copy goes into `data/before-updates` first.
+
+**Don't delete or move the `data` folder**, and don't run `git clean -x`, which deletes it.
+
+Settings → **Download backup** saves everything as one file. To restore one, replacing all current data:
 
 ```sh
 docker compose down
-docker compose run --rm -T app python -m app.backup < ~/Downloads/katie-board-2027-01-01.db
+docker compose run --rm -T api python -m app.backup < ~/Downloads/katie-board-2027-01-01.db
 docker compose up -d
 ```
 
@@ -83,9 +88,16 @@ Only the flight's callsign is sent, and only around the time of the flight. Set
 
 ## Development
 
+One `compose.yaml` builds and runs both containers:
+
+| Folder | Container | What it is |
+| --- | --- | --- |
+| `web/` | `web` | React interface, served by Caddy, which also passes `/api` to the other container |
+| `api/` | `api` | FastAPI and SQLite; reachable only from `web` |
+
 ```sh
-python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+cd api && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m pytest
 
-cd web && npm ci && npm run dev   # front end with live reload; needs the app running on port 8080
+cd web && npm ci && npm run dev   # live reload; needs the board running on port 8080
 ```

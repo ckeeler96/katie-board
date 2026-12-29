@@ -24,9 +24,7 @@ def test_every_data_route_needs_login(anon):
     assert checked > 30
 
 
-def test_page_cannot_contact_other_servers(anon):
-    for path in ("/api/health", "/api/settings"):
-        assert "default-src 'self'" in anon.get(path).headers["content-security-policy"]
+def test_api_docs_page_is_off(anon):
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert anon.get(path).status_code == 404
 
@@ -102,3 +100,17 @@ def test_newer_data_is_refused(env):
     conn.close()
     with pytest.raises(SystemExit):
         db.migrate()
+
+
+def test_updates_keep_data_and_save_a_copy_first(api, monkeypatch, tmp_path):
+    api.post("/api/travel/trips", json={"name": "Keep", "start_date": "2027-02-01", "end_date": "2027-02-02"})
+    monkeypatch.setattr(db, "MIGRATIONS", [*db.MIGRATIONS, "ALTER TABLE trips ADD COLUMN extra TEXT"])
+    db.migrate()
+    db.migrate()  # nothing left to do, so no second copy
+    with db.tx(write=False) as conn:
+        assert tuple(conn.execute("SELECT name, extra FROM trips").fetchone()) == ("Keep", None)
+    [saved] = (tmp_path / "before-updates").iterdir()
+    copy = sqlite3.connect(saved)
+    assert copy.execute("SELECT name FROM trips").fetchone() == ("Keep",)
+    assert copy.execute("PRAGMA user_version").fetchone() == (1,)
+    copy.close()
