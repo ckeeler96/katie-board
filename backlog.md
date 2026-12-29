@@ -41,7 +41,7 @@ Vitamin doses, Oura ring, Road trips.
 - [ ] Search
 - [ ] Notifications
 - [x] Dark mode, following the device
-- [ ] Quick-add buttons
+- [x] Quick-add button
 - [ ] Updates with `docker pull` from a private registry
 
 **Tabs the videos never opened** (ask Katie what she'd want in them)
