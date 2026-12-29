@@ -7,6 +7,7 @@ import { CalendarPage } from "./Calendar";
 import { DailyPage } from "./Daily";
 import { HomePage } from "./Home";
 import { MealsPage } from "./Meals";
+import { MochiPeeking } from "./Mochi";
 import { OuraPage } from "./Oura";
 import { QuickAdd } from "./QuickAdd";
 import { SettingsPage } from "./SettingsPage";
@@ -134,6 +135,7 @@ function Login() {
   return (
     <main className="center">
       <section className="card login">
+        <MochiPeeking />
         <img src="/icon.svg" alt="" width="56" height="56" />
         <h1>Welcome back</h1>
         <Form

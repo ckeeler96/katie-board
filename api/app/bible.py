@@ -1,6 +1,7 @@
 """Bible-in-a-year plans, single-book studies, progress and notes."""
 from datetime import date, timedelta
 from itertools import groupby
+from statistics import median
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException
@@ -8,10 +9,12 @@ from pydantic import AfterValidator, Field, model_validator
 
 from . import db, undo
 from .bible_data import BOOKS, NEW_TESTAMENT, OLD_TESTAMENT, chapters, label
+from .bible_words import WORDS
 from .common import Body, Text, Title, get_or_404, today, utcnow
+from .pacing import balance
 
 router = APIRouter(prefix="/api/bible", tags=["bible"])
-YEAR_DAYS = 365
+WORDS_PER_MINUTE = 200  # an unhurried pace; most adults read silently a little faster
 
 
 def _known_book(name: str) -> str:
@@ -23,9 +26,39 @@ def _known_book(name: str) -> str:
 Book = Annotated[str, AfterValidator(_known_book)]
 
 
-def spread(items: list, days: int) -> list[tuple[int, object]]:
-    """Divide items over days as evenly as possible, keeping their order."""
-    return [(i * days // len(items), item) for i, item in enumerate(items)]
+def _length(ref) -> int:
+    """Words in a chapter, given anything with a book and a chapter."""
+    return WORDS[ref["book"]][ref["chapter"] - 1]
+
+
+def _minutes(words: float) -> int:
+    return max(1, round(words / WORDS_PER_MINUTE))
+
+
+def _year_end(start: date) -> date:
+    """The day before the same date next year, so a year with a leap day has 366 days."""
+    try:
+        again = start.replace(year=start.year + 1)
+    except ValueError:  # February 29
+        again = date(start.year + 1, 3, 1)
+    return again - timedelta(days=1)
+
+
+def _schedule(refs: list, days: int, side_by_side: bool, already: list[int] | None = None) -> list[tuple[int, object]]:
+    """(day number, chapter) for every chapter, with days as equal in reading time as whole chapters allow.
+
+    Side by side, the Testament with fewer chapters left is placed first, evenly, and the other is fitted
+    around it. A day with a long Gospel chapter then gets less Old Testament."""
+    already = list(already or [0] * days)
+    tracks = [[r for r in refs if (r["book"] in NEW_TESTAMENT) is new] for new in (False, True)] if side_by_side else [refs]
+    placed = []
+    for track in sorted(filter(None, tracks), key=len):
+        for day, ref in zip(balance([_length(r) for r in track], days, already.copy()), track):
+            already[day] += _length(ref)
+            placed.append((day, ref))
+    if side_by_side:
+        placed.sort(key=lambda p: (p[0], p[1]["book"] in NEW_TESTAMENT))  # stable: chapters stay in order
+    return placed
 
 
 class YearPlan(Body):
@@ -110,6 +143,16 @@ def _readings(conn, plan_id: int) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def _daily(scheduled: list[dict]) -> dict | None:
+    """How long the days take: the usual one, the shortest and the longest."""
+    days: dict[str, int] = {}
+    for r in scheduled:
+        days[r["day"]] = days.get(r["day"], 0) + _length(r)
+    if not days:
+        return None
+    return {"typical": _minutes(median(days.values())), "low": _minutes(min(days.values())), "high": _minutes(max(days.values()))}
+
+
 def _summary(conn, plan) -> dict:
     now = today(conn)
     readings = _readings(conn, plan["id"])
@@ -117,8 +160,9 @@ def _summary(conn, plan) -> dict:
     overdue = [r for r in unread if r["day"] and r["day"] < now.isoformat()]
     current, longest = _streaks({date.fromisoformat(r["read_on"]) for r in readings if r["read_on"]}, now)
     todays = [r for r in readings if r["day"] == now.isoformat()]
+    days_left = plan["end_date"] and (date.fromisoformat(plan["end_date"]) - now).days + 1
     return {
-        **dict(plan),
+        **{k: v for k, v in dict(plan).items() if k != "balanced"},
         "archived": bool(plan["archived"]),
         "chapters_total": len(readings),
         "chapters_read": len(readings) - len(unread),
@@ -128,21 +172,33 @@ def _summary(conn, plan) -> dict:
         "longest_streak": longest,
         "chapters_overdue": len(overdue),
         "days_overdue": len({r["day"] for r in overdue}),
-        "today": {"label": label([(r["book"], r["chapter"]) for r in todays]), "readings": todays},
+        "today": {"label": label([(r["book"], r["chapter"]) for r in todays]), "readings": todays,
+                  "minutes": _minutes(sum(map(_length, todays))) if todays else None},
+        "daily_minutes": _daily([r for r in readings if r["day"] and r["day"] >= now.isoformat()]),
+        # What a day would take if everything missed were spread over the time that is left.
+        "catch_up_minutes": _minutes(sum(map(_length, unread)) / days_left) if overdue and days_left and days_left > 0 else None,
         "next": unread[0] if unread else None,
     }
 
 
-def _create(plan: dict, scheduled: list[tuple[int | None, tuple[str, int]]]) -> dict:
-    start = plan["start_date"]
-    days = [None if d is None else start + timedelta(days=d) for d, _ in scheduled]
+def _create(plan: dict, readings: list[dict]) -> dict:
     with db.tx() as conn:
-        plan_id = db.insert(conn, "bible_plans", plan | {"start_date": start.isoformat()})
+        plan_id = db.insert(conn, "bible_plans", plan | {"balanced": 1})
         conn.executemany(
             "INSERT INTO bible_readings (plan_id, seq, day, book, chapter) VALUES (?, ?, ?, ?, ?)",
-            [(plan_id, i, d and d.isoformat(), *ref) for i, (d, (_, ref)) in enumerate(zip(days, scheduled))],
+            [(plan_id, i, r["day"], r["book"], r["chapter"]) for i, r in enumerate(readings)],
         )
         return _summary(conn, get_or_404(conn, "bible_plans", plan_id))
+
+
+def _preview(plan: dict, readings: list[dict]) -> dict:
+    """What a plan would be like, without starting it."""
+    return {
+        "chapters": len(readings),
+        "end_date": plan["end_date"],
+        "daily_minutes": _daily([r for r in readings if r["day"]]),
+        "total_minutes": _minutes(sum(map(_length, readings))),
+    }
 
 
 @router.get("/books")
@@ -153,30 +209,45 @@ def list_books():
     ]
 
 
+def _refs(books: list[str]) -> list[dict]:
+    return [{"book": b, "chapter": c} for b, c in chapters(books)]
+
+
+def _year(body: YearPlan) -> tuple[dict, list[dict]]:
+    end = _year_end(body.start_date)
+    books = [*body.first_books, *(b for b in BOOKS if b not in body.first_books)]
+    scheduled = _schedule(_refs(books), (end - body.start_date).days + 1, body.reading_order == "mixed")
+    plan = body.model_dump(mode="json", exclude={"first_books"}) | {"kind": "year", "end_date": end.isoformat()}
+    return plan, [ref | {"day": (body.start_date + timedelta(days=d)).isoformat()} for d, ref in scheduled]
+
+
+def _study(body: BookPlan) -> tuple[dict, list[dict]]:
+    """She picks the number of chapters a day, so that is exactly what each day gets."""
+    refs, pace = _refs(body.books), body.chapters_per_day
+    days = [(body.start_date + timedelta(days=i // pace)).isoformat() if pace else None for i in range(len(refs))]
+    plan = {"name": body.name or ", ".join(body.books)[:200], "kind": "book",
+            "start_date": body.start_date.isoformat(), "end_date": days[-1]}
+    return plan, [ref | {"day": day} for day, ref in zip(days, refs)]
+
+
 @router.post("/plans/year", status_code=201)
 def create_year_plan(body: YearPlan):
-    if body.reading_order != "mixed":
-        books = [*body.first_books, *(b for b in BOOKS if b not in body.first_books)]
-        scheduled = spread(chapters(books), YEAR_DAYS)
-    else:
-        both = spread(chapters(OLD_TESTAMENT), YEAR_DAYS) + spread(chapters(NEW_TESTAMENT), YEAR_DAYS)
-        scheduled = sorted(both, key=lambda item: item[0])  # stable: Old Testament first each day
-    end = body.start_date + timedelta(days=YEAR_DAYS - 1)
-    return _create({**body.model_dump(exclude={"first_books"}), "kind": "year", "end_date": end.isoformat()}, scheduled)
+    return _create(*_year(body))
 
 
 @router.post("/plans/book", status_code=201)
 def create_book_plan(body: BookPlan):
-    refs = chapters(body.books)
-    pace = body.chapters_per_day
-    end = body.start_date + timedelta(days=(len(refs) - 1) // pace) if pace else None
-    plan = {
-        "name": body.name or ", ".join(body.books)[:200],
-        "kind": "book",
-        "start_date": body.start_date,
-        "end_date": end and end.isoformat(),
-    }
-    return _create(plan, [(i // pace if pace else None, ref) for i, ref in enumerate(refs)])
+    return _create(*_study(body))
+
+
+@router.post("/plans/year/preview")
+def preview_year_plan(body: YearPlan):
+    return _preview(*_year(body))
+
+
+@router.post("/plans/book/preview")
+def preview_book_plan(body: BookPlan):
+    return _preview(*_study(body))
 
 
 @router.get("/plans")
@@ -232,28 +303,69 @@ def mark_readings(plan_id: int, body: Mark):
         return _summary(conn, plan)
 
 
+def _arrange(conn, unread: list, placed: list[tuple[str | None, dict]]) -> None:
+    """Give the unread chapters new days, in the given order, in the positions they already hold."""
+    # Step aside first so no two rows share a position part-way through.
+    conn.executemany("UPDATE bible_readings SET seq = -1 - seq WHERE id = ?", [(r["id"],) for r in unread])
+    conn.executemany(
+        "UPDATE bible_readings SET seq = ?, day = ? WHERE id = ?",
+        [(seq, day, r["id"]) for seq, (day, r) in zip(sorted(r["seq"] for r in unread), placed)],
+    )
+
+
+def _even_out(conn, plan, unread: list) -> None:
+    """Balance the unread chapters, in the order given, over the days that still have some.
+    What was already read on those days counts towards them."""
+    days = sorted({r["day"] for r in unread})
+    done = conn.execute("SELECT day, book, chapter FROM bible_readings WHERE plan_id = ? AND read_on IS NOT NULL", [plan["id"]])
+    already = dict.fromkeys(days, 0)
+    for r in done:
+        if r["day"] in already:
+            already[r["day"]] += _length(r)
+    scheduled = _schedule(unread, len(days), plan["reading_order"] == "mixed", [already[d] for d in days])
+    _arrange(conn, unread, [(days[d], r) for d, r in scheduled])
+
+
+def _unread(conn, plan_id: int) -> list:
+    return conn.execute(
+        "SELECT id, seq, day, book, chapter FROM bible_readings WHERE plan_id = ? AND read_on IS NULL ORDER BY seq", [plan_id],
+    ).fetchall()
+
+
+def _set_pace(conn, plan) -> bool:
+    """Whether a study still has the fixed number of chapters a day it was started with (or none at all)."""
+    if plan["kind"] != "book":
+        return False
+    counts = [n for (n,) in conn.execute("SELECT count(*) FROM bible_readings WHERE plan_id = ? GROUP BY day ORDER BY day", [plan["id"]])]
+    return len(set(counts[:-1])) <= 1 and counts[-1] <= counts[0]
+
+
+def balance_older_plans() -> None:
+    """Year plans made before reading time was counted gave every chapter the same weight. Once, spread what is
+    still unread over the same days by length instead. Nothing already read changes, nor does the finish date."""
+    with db.tx() as conn:
+        for plan in conn.execute("SELECT * FROM bible_plans WHERE NOT balanced").fetchall():
+            if plan["kind"] == "year" and (unread := _unread(conn, plan["id"])):
+                _even_out(conn, plan, unread)
+            conn.execute("UPDATE bible_plans SET balanced = 1 WHERE id = ?", [plan["id"]])
+
+
 @router.put("/plans/{plan_id}/order")
 def reorder_books(plan_id: int, body: BookOrder):
-    """Choose what comes next. Unread chapters move into the new book order, starting with the
-    earliest unread day. The daily amount, and everything already read, stay as they are."""
+    """Choose what comes next. Unread chapters move into the new book order, over the same days, and each
+    day's amount is worked out again to fit the new order. Everything already read stays as it is."""
     with db.tx() as conn:
         plan = get_or_404(conn, "bible_plans", plan_id)
         if plan["reading_order"] == "mixed":
             raise HTTPException(422, "This plan reads both Testaments side by side, so its books can't be reordered")
-        unread = conn.execute(
-            "SELECT id, seq, day, book, chapter FROM bible_readings WHERE plan_id = ? AND read_on IS NULL"
-            " ORDER BY seq", [plan_id],
-        ).fetchall()
+        unread = _unread(conn, plan_id)
         if sorted(body.books) != sorted({r["book"] for r in unread}):
             raise HTTPException(409, "The plan has changed since this list was loaded. Refresh and try again")
-        slots = [(r["seq"], r["day"]) for r in unread]
         ordered = sorted(unread, key=lambda r: (body.books.index(r["book"]), r["chapter"]))
-        # Step aside first so no two rows share a position part-way through.
-        conn.executemany("UPDATE bible_readings SET seq = -1 - seq WHERE id = ?", [(r["id"],) for r in unread])
-        conn.executemany(
-            "UPDATE bible_readings SET seq = ?, day = ? WHERE id = ?",
-            [(seq, day, r["id"]) for (seq, day), r in zip(slots, ordered)],
-        )
+        if _set_pace(conn, plan):
+            _arrange(conn, unread, list(zip([r["day"] for r in unread], ordered)))
+        else:
+            _even_out(conn, plan, ordered)
         if plan["kind"] == "year":
             db.update(conn, "bible_plans", plan_id, {"reading_order": "custom"})
         return _summary(conn, get_or_404(conn, "bible_plans", plan_id))
@@ -261,20 +373,24 @@ def reorder_books(plan_id: int, body: BookOrder):
 
 @router.post("/plans/{plan_id}/reschedule")
 def reschedule(plan_id: int, body: Reschedule):
-    """Catch up: spread the unread chapters evenly from today through the end date."""
+    """Catch up: spread the unread chapters from today through the end date, each day about as long."""
     with db.tx() as conn:
         plan = get_or_404(conn, "bible_plans", plan_id)
-        start = max(today(conn), date.fromisoformat(plan["start_date"]))
+        now = today(conn)
+        start = max(now, date.fromisoformat(plan["start_date"]))
         end = body.end_date or (plan["end_date"] and date.fromisoformat(plan["end_date"]))
         if not end or end < start:
             raise HTTPException(422, "Choose an end date that is today or later")
-        unread = [r["id"] for r in _readings(conn, plan_id) if not r["read_on"]]
+        unread = _unread(conn, plan_id)
         if not unread:
             raise HTTPException(422, "This plan is already finished")
-        conn.executemany(
-            "UPDATE bible_readings SET day = ? WHERE id = ?",
-            [((start + timedelta(days=d)).isoformat(), i) for d, i in spread(unread, (end - start).days + 1)],
-        )
+        days = (end - start).days + 1
+        done = conn.execute("SELECT book, chapter FROM bible_readings WHERE plan_id = ? AND read_on = ?", [plan_id, start.isoformat()])
+        read_today = sum(map(_length, done))
+        if days > 1 and read_today >= (sum(map(_length, unread)) + read_today) / days:
+            start, days, read_today = start + timedelta(days=1), days - 1, 0  # a full day's reading is done already
+        scheduled = _schedule(unread, days, plan["reading_order"] == "mixed", [read_today] + [0] * (days - 1))
+        _arrange(conn, unread, [((start + timedelta(days=d)).isoformat(), r) for d, r in scheduled])
         db.update(conn, "bible_plans", plan_id, {"end_date": end.isoformat()})
         return _summary(conn, get_or_404(conn, "bible_plans", plan_id))
 

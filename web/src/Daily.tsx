@@ -2,6 +2,7 @@ import { Annoyed, Droplet, Flame, Frown, Laugh, Meh, Pencil, Plus, Smile } from 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Day, type Habit, type HabitDay, type Todo, useGet, useSave } from "./api";
 import { addDays, format, longDay, shortDay } from "./dates";
+import { MochiAsleep } from "./Mochi";
 import { OuraCard } from "./Oura";
 import { useLiftoff } from "./Rocket";
 import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form, Stepper } from "./ui";
@@ -382,7 +383,9 @@ function Todos({ today }: { today: string }) {
         <button className="button primary" aria-label="Add to-do" disabled={add.isPending}><Plus size={18} /></button>
       </form>
       <ErrorText error={add.error ?? todos.error} />
-      {todos.data && !open.length && <p className="muted">{done.length ? "All done!" : "Nothing yet."}</p>}
+      {todos.data && !open.length && (
+        <div className="all-done"><MochiAsleep /><p className="muted">{done.length ? "All done! Time for a nap." : "Nothing yet."}</p></div>
+      )}
       <ul className="list">{open.map((t) => <TodoRow key={t.id} todo={t} today={today} onEdit={setEditing} />)}</ul>
       {done.length > 0 && (
         <details>

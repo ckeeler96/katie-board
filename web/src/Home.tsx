@@ -6,6 +6,7 @@ import { ItemDialog, ItemRow, useItemDialog } from "./Calendar";
 import { addDays, covers, dayRange, longDay, shortDay } from "./dates";
 import { HabitRow, TodoRow } from "./Daily";
 import { mealDetail, openMealsAt, slots } from "./Meals";
+import { Mochi } from "./Mochi";
 import { OuraLine } from "./Oura";
 import { Concorde, LaunchCard, LaunchPad, useLiftoff } from "./Rocket";
 import { ErrorText } from "./ui";
@@ -35,11 +36,13 @@ const TULIPS = Array.from({ length: 15 }, (_, i) => ({
   x: 14 + i * 27 + (i % 3) * 5, y: 153 - (i % 4) * 5, size: 0.95 + ((i * 7) % 5) * 0.12, tone: ((i % 3) + 1) as 1 | 2 | 3,
 }));
 
+const isNight = (now: Date) => now.getHours() < 6 || now.getHours() >= 21;
+
 /** The sun crosses the tulip field from 6 am to 9 pm; the moon and stars are out the rest of the time. */
 function Sky({ now }: { now: Date }) {
   const hour = now.getHours() + now.getMinutes() / 60;
   const day = (hour - 6) / 15;
-  const isDay = day >= 0 && day <= 1;
+  const isDay = !isNight(now);
   const t = isDay ? day : ((hour + 3) % 24) / 9;
   const x = 60 + t * 290;
   const y = 92 - Math.sin(t * Math.PI) * 58;
@@ -93,6 +96,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
         <Sky now={now} />
         <Concorde />
         <LaunchPad />
+        <Mochi night={isNight(now)} />
       </section>
       <ErrorText error={calendar.error ?? plans.error ?? travel.error ?? meals.error ?? groceries.error ?? daily.error ?? todos.error} />
       <div className="home-grid">

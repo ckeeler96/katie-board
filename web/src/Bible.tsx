@@ -3,13 +3,20 @@ import { arrayMove, rectSortingStrategy, SortableContext, useSortable } from "@d
 import { CSS } from "@dnd-kit/utilities";
 import { ExternalLink, Flame, Pencil, Plus, Settings2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { type Book, type Note, type Plan, type PlanDetail, type Reading, useGet, useSave } from "./api";
+import { type Book, type Minutes, type Note, type Plan, type PlanDetail, type PlanPreview, type Reading, useGet, usePreview, useSave } from "./api";
 import { addDays, format, shortDay } from "./dates";
 import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form } from "./ui";
 
 /** The ESV is copyrighted, so chapters open on Crossway's own site. */
 const esvLink = (book: string, chapter: number) =>
   `https://www.esv.org/${book.replaceAll(" ", "+")}+${chapter}/`;
+
+const length = (minutes: number) =>
+  minutes < 90 ? `about ${plural(minutes, "minute")}` : `about ${plural(Math.round(minutes / 60), "hour")}`;
+
+/** Reading time is what keeps days fair: chapters run from two verses to 176. */
+const aDay = ({ typical, low, high }: Minutes) =>
+  low === high ? `About ${plural(typical, "minute")} a day` : `About ${plural(typical, "minute")} a day, from ${low} to ${high}`;
 
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
@@ -133,6 +140,7 @@ function PlanView({ planId, today, children }: { planId: number; today: string; 
               ? `Finishes ${format(plan.end_date, { month: "long", day: "numeric", year: "numeric" })}.`
               : "At your own pace."}
           </p>
+          {plan.daily_minutes && !plan.finished && <p className="muted">{aDay(plan.daily_minutes)}</p>}
         </div>
         <div className="streak">
           <Flame aria-hidden /> <strong>{plan.current_streak}</strong>
@@ -145,6 +153,7 @@ function PlanView({ planId, today, children }: { planId: number; today: string; 
           <section className="card">
             <header className="card-head">
               <h2>{plan.today.readings.length ? "Today" : "Reading"}</h2>
+              {plan.today.minutes && <span className="muted">About {plan.today.minutes} min</span>}
               {unreadToday.length > 1 && (
                 <button
                   className="button small" disabled={save.isPending}
@@ -163,6 +172,7 @@ function PlanView({ planId, today, children }: { planId: number; today: string; 
             {overdue.length > 0 && (
               <div className="overdue">
                 <p><strong>{plural(overdue.length, "chapter")} to catch up on</strong></p>
+                {canCatchUp && plan.catch_up_minutes && <p>Spread out, a day would take about {plural(plan.catch_up_minutes, "minute")}.</p>}
                 <div className="row wrap">
                   {canCatchUp ? (
                     <button
@@ -255,6 +265,7 @@ function WhatsNext({ plan }: { plan: PlanDetail }) {
       <h2>What comes next</h2>
       <p className="muted">
         {started ? `Tap a book to read it after ${order[0]}.` : "Tap a book to start with it."} Drag to arrange the rest.
+        {plan.kind === "year" && " Each day is worked out again to stay about the same length."}
       </p>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={drop}>
         <SortableContext items={order} strategy={rectSortingStrategy}>
@@ -348,17 +359,12 @@ function NewPlan(props: { today: string; onClose: () => void; onCreated: (id: nu
     props.onCreated(plan.id);
     props.onClose();
   });
+  const plan = style === "book"
+    ? { path: "/bible/plans/book", body: { books: picked, start_date: start, chapters_per_day: pace ? Number(pace) : null } }
+    : { path: "/bible/plans/year", body: { start_date: start, reading_order: style, first_books: style === "custom" ? picked : [] } };
+  const preview = usePreview<PlanPreview>(`${plan.path}/preview`, plan.body, !!start && (style !== "book" || picked.length > 0));
   const picks = style === "custom" || style === "book";
-  const submit = () =>
-    style === "book"
-      ? save.mutate({
-          method: "POST", path: "/bible/plans/book",
-          body: { books: picked, start_date: start, chapters_per_day: pace ? Number(pace) : null },
-        })
-      : save.mutate({
-          method: "POST", path: "/bible/plans/year",
-          body: { start_date: start, reading_order: style, first_books: style === "custom" ? picked : [] },
-        });
+  const submit = () => save.mutate({ method: "POST", ...plan });
   return (
     <Dialog title="New reading plan" onClose={props.onClose}>
       <Form submit="Start plan" busy={save.isPending || (style === "book" && !picked.length)} error={save.error} onSubmit={submit}>
@@ -399,6 +405,18 @@ function NewPlan(props: { today: string; onClose: () => void; onCreated: (id: nu
             </Field>
           )}
         </div>
+        {preview.data && (style !== "book" || picked.length > 0) && (
+          <div className="plan-preview" role="status">
+            {preview.data.daily_minutes && <strong>{aDay(preview.data.daily_minutes)}</strong>}
+            <p>
+              {plural(preview.data.chapters, "chapter")}
+              {preview.data.end_date
+                ? `, finishing ${format(preview.data.end_date, { month: "long", day: "numeric", year: "numeric" })}`
+                : `, ${length(preview.data.total_minutes)} of reading in all`}.
+            </p>
+          </div>
+        )}
+        <ErrorText error={preview.error} />
       </Form>
     </Dialog>
   );

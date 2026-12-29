@@ -1,4 +1,4 @@
-import { type Query, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, type Query, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { say } from "./toast";
 
 export type Settings = { display_name: string; timezone: string; today: string };
@@ -29,6 +29,8 @@ export type TodoItem = ItemBase & { type: "todo"; done: boolean };
 export type CalendarItem = EventItem | FlightItem | DriveItem | ReadingItem | TodoItem | (ItemBase & { type: "trip" });
 
 export type Reading = { id: number; day: string | null; book: string; chapter: number; read_on: string | null };
+export type Minutes = { typical: number; low: number; high: number };
+export type PlanPreview = { chapters: number; end_date: string | null; daily_minutes: Minutes | null; total_minutes: number };
 export type Plan = {
   id: number;
   name: string;
@@ -44,7 +46,9 @@ export type Plan = {
   current_streak: number;
   longest_streak: number;
   chapters_overdue: number;
-  today: { label: string; readings: Reading[] };
+  today: { label: string; readings: Reading[]; minutes: number | null };
+  daily_minutes: Minutes | null;
+  catch_up_minutes: number | null;
   next: Reading | null;
 };
 export type PlanDetail = Plan & { readings: Reading[] };
@@ -144,6 +148,12 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
 /** Read data. The path doubles as its cache key. */
 export const useGet = <T,>(path: string, options: { refetchInterval?: number | ((query: Query<T, ApiError>) => number); enabled?: boolean } = {}) =>
   useQuery<T, ApiError>({ queryKey: [path], queryFn: () => api<T>("GET", path), ...options });
+
+/** What something would be like before it is saved. The last answer stays up while the next one loads. */
+export const usePreview = <T,>(path: string, body: unknown, enabled: boolean) =>
+  useQuery<T, ApiError>({
+    queryKey: [path, body], queryFn: () => api<T>("POST", path, body), enabled, placeholderData: keepPreviousData, retry: false,
+  });
 
 type Change = { method: "POST" | "PUT" | "PATCH" | "DELETE"; path: string; body?: unknown };
 

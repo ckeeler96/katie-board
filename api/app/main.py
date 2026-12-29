@@ -19,6 +19,7 @@ def _timezone(name: str) -> str:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     db.migrate()
+    bible.balance_older_plans()
     auth.init()
     with db.tx() as conn:
         if setting(conn, "timezone") is None:

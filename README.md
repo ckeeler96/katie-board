@@ -94,7 +94,9 @@ docker compose up -d
   `GET /api/calendar` also includes trips, flights, drives and Bible readings.
 - **Bible** – one-year plans (choose which book comes next as you go, Genesis to Revelation, or Old and
   New Testament together) and studies of individual books, paced or not. Progress, streaks, catch-up
-  rescheduling and notes. Uses the 66-book Protestant canon. The ESV is copyrighted, so each chapter
+  rescheduling and notes. Days are made equal by reading time, not by chapter count, since chapters run
+  from two verses to 176: a year is about 10 minutes a day, never far from it. Lengths are word counts from
+  the World English Bible (public domain), read at 200 words a minute. A study keeps the chapters a day you pick. Uses the 66-book Protestant canon. The ESV is copyrighted, so each chapter
   links to esv.org instead of including the text.
 - **Meals** – saved recipes with ingredients and steps, and a week plan that can include guests and
   eating out. One tap adds the week's ingredients to the grocery list, scaled to the number of people.

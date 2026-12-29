@@ -158,6 +158,9 @@ MIGRATIONS = [
     """
     CREATE TABLE undo (token TEXT PRIMARY KEY, at REAL NOT NULL, steps TEXT NOT NULL);
     """,
+    """
+    ALTER TABLE bible_plans ADD COLUMN balanced INTEGER NOT NULL DEFAULT 0;
+    """,
 ]
 
 

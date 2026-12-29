@@ -193,6 +193,20 @@ li.reading a { display: inline-flex; align-items: center; gap: 4px; font-size: .
 .liftoff i { display: block; width: 24px; height: 24px; margin: 6px auto; position: relative; left: 28px; background: var(--petal-1); mask: var(--heart) center/contain no-repeat; }
 .liftoff i:nth-of-type(3n) { background: var(--petal-3); } .liftoff i:nth-of-type(3n + 1) { background: var(--petal-2); }
 
+/* Mochi */
+.mochi, .mochi svg { display: block; overflow: visible; }
+.fur { fill: #a3a9b1; stroke: #59606a; stroke-width: 1.4; stroke-linejoin: round; } .mochi .white { fill: #fbf8f6; } .mochi .ear, .mochi .nose { fill: #f29ab0; }
+.mochi ellipse.white { stroke: #59606a55; stroke-width: 1; }
+.stripes { fill: none; stroke: #59606a; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.tail-fur { fill: none; stroke: #a3a9b1; stroke-width: 11; stroke-linecap: round; } .tail-stripes { fill: none; stroke: #59606a; stroke-width: 11; stroke-dasharray: 3.5 8; }
+.iris { fill: #b9d06a; stroke: #3a2f38; stroke-width: 1; } .mochi .ink { fill: #2a1f28; } .mochi .line { fill: none; stroke: #3a2f38; stroke-width: 2; stroke-linecap: round; } .mochi .thin { stroke-width: 1.1; }
+.ribbon { fill: var(--petal-1); stroke: #7a3553; stroke-width: 1; stroke-linejoin: round; } .zzz { font: 700 13px "Nunito Variable", sans-serif; fill: var(--ink); }
+.mochi-tail { transform-origin: 70px 100px; } .mochi-breath, .mochi-eyes { transform-box: fill-box; transform-origin: bottom; } .mochi-eyes { transform-origin: center; }
+.hero .pet { position: absolute; z-index: 1; right: 25%; bottom: 4px; width: 96px; height: 96px; padding: 0; border: 0; border-radius: 18px; background: none; display: flex; align-items: end; }
+.pet > * { width: 100%; }
+.login { position: relative; } .mochi-peeking { position: absolute; bottom: calc(100% - 9px); left: calc(50% - 62px); width: 124px; }
+.all-done { display: flex; align-items: end; gap: 14px; } .all-done .mochi { width: 116px; flex: none; }
+
 /* Calendar */
 .calendar-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
 .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
@@ -215,6 +229,7 @@ li.reading a { display: inline-flex; align-items: center; gap: 4px; font-size: .
 .ring text { font: 650 20px var(--heading); text-anchor: middle; dominant-baseline: middle; fill: var(--ink); }
 .streak { display: flex; align-items: center; gap: 8px; }
 .streak svg { color: var(--flame); } .streak strong { font-size: 1.8rem; line-height: 1; } .streak small { display: block; }
+.plan-preview { background: var(--tint); border-radius: 18px; padding: 14px 16px; }
 .overdue { background: var(--warm); border-radius: 18px; padding: 14px 16px; display: grid; gap: 8px; }
 summary { cursor: pointer; font-weight: 600; }
 .bubbles { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -396,7 +411,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
   .card { padding: 18px; }
   .hero { padding: 20px 22px; min-height: 290px; align-items: start; }
   .sky { width: 100%; mask-image: none; height: 48%; overflow: visible; }
-  .hero .pad { right: 12%; height: 118px; width: 44px; } .concorde { right: 40%; top: auto; bottom: 104px; width: 104px; }
+  .hero .pad { right: 12%; height: 118px; width: 44px; } .hero .pet { right: 32%; width: 80px; height: 80px; } .concorde { right: 40%; top: auto; bottom: 104px; width: 104px; }
   .progress-card { gap: 14px; position: relative; }
   .progress-card .grow { flex: 1 1 170px; }
   .progress-card .icon-button { position: absolute; right: 10px; bottom: 12px; }
@@ -424,6 +439,13 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
   .check:checked { animation: pop .3s ease-out; }
   .done { transition: color .2s; }
   progress::-webkit-progress-value { transition: width .3s; } .ring .fill { transition: stroke-dasharray .4s, stroke-dashoffset .4s; }
+  .mochi-tail { animation: swish 3.4s ease-in-out 3; } .pet:hover .mochi-tail, .pet.happy .mochi-tail { animation: swish 1.1s ease-in-out infinite; }
+  .mochi-eyes { animation: blink 4s 4; } .mochi-breath { animation: breathe 3.6s ease-in-out 5; }
+  .pet.happy .mochi { animation: nuzzle .5s ease-in-out 2; }
+  @keyframes swish { 50% { transform: rotate(-9deg); } }
+  @keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
+  @keyframes breathe { 50% { transform: scaleY(1.03); } }
+  @keyframes nuzzle { 50% { transform: rotate(-4deg) translateY(-2px); } }
   .concorde { animation: glide 4.5s cubic-bezier(.2, .7, .3, 1); }
   @keyframes glide { from { transform: translate(-620px, 60px) rotate(-7deg); opacity: 0; } 15% { opacity: 1; } }
   .liftoff { animation: liftoff 2.8s cubic-bezier(.5, 0, .7, .6) forwards; } .liftoff .flame { opacity: 1; animation: flicker .12s alternate infinite; }

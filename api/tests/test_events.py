@@ -97,4 +97,4 @@ def test_feed_combines_everything_in_order(api):
         "departs_local": "2027-01-04T08:00", "arrives_local": "2027-01-04T15:00"})
     items = api.get("/api/calendar", params={"from": "2027-01-04", "to": "2027-01-04"}).json()
     assert [(i["type"], i["title"]) for i in items] == [
-        ("trip", "Trip"), ("reading", "Genesis 1–4"), ("flight", "UA0123 ORD → SXM"), ("event", "Class")]
+        ("trip", "Trip"), ("reading", "Genesis 1–3"), ("flight", "UA0123 ORD → SXM"), ("event", "Class")]

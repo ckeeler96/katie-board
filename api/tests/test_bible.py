@@ -3,7 +3,17 @@ from datetime import date, timedelta
 
 import pytest
 
+from app import bible, db
 from app.bible_data import BOOKS, NEW_TESTAMENT, OLD_TESTAMENT, label
+from app.bible_words import WORDS
+
+
+def by_day(readings):
+    """Words to read on each day."""
+    days = Counter()
+    for r in readings:
+        days[r["day"]] += WORDS[r["book"]][r["chapter"] - 1]
+    return days
 
 
 def year(api, order="canonical", start="2027-01-01"):
@@ -35,14 +45,15 @@ def test_year_plan_covers_every_chapter_once_in_365_days(api, order):
     assert plan["end_date"] == "2027-12-31"
     per_day = Counter(r["day"] for r in plan["readings"])
     assert set(per_day) == {(date(2027, 1, 1) + timedelta(days=n)).isoformat() for n in range(365)}
-    assert set(per_day.values()) <= ({3, 4} if order == "canonical" else {2, 3, 4})
+    assert 7 * 200 < min(by_day(plan["readings"]).values()) and max(by_day(plan["readings"]).values()) < 14 * 200
+    assert plan["daily_minutes"]["typical"] in (10, 11)
     # Each testament stays in book order.
     order_of = {ref: i for i, ref in enumerate((b, c) for b, n in BOOKS.items() for c in range(1, n + 1))}
     for testament in (OLD_TESTAMENT, NEW_TESTAMENT):
         positions = [order_of[r] for r in refs if r[0] in testament]
         assert positions == sorted(positions)
     if order == "mixed":
-        assert plan["today"]["label"] == "Genesis 1–3, Matthew 1"
+        assert plan["today"]["label"] == "Genesis 1–2, Matthew 1"
         assert {r["day"] for r in plan["readings"] if r["book"] in OLD_TESTAMENT} == set(per_day)
 
 
@@ -87,8 +98,11 @@ def test_reschedule(api, clock):
     unread = [r for r in api.get("/api/bible/plans/1").json()["readings"] if not r["read_on"]]
     assert len(unread) == 1185
     assert (unread[0]["day"], unread[-1]["day"]) == ("2027-06-01", "2027-12-31")
-    counts = Counter(r["day"] for r in unread).values()
-    assert max(counts) - min(counts) <= 1
+    assert len(by_day(unread)) == 214
+    average = sum(by_day(unread).values()) / 214
+    assert all(abs(n - average) < 1000 for n in by_day(unread).values())  # within five minutes
+    assert {r["day"] for r in unread if r["book"] in OLD_TESTAMENT} == set(by_day(unread))  # still side by side
+    assert len({r["day"] for r in unread if r["book"] in NEW_TESTAMENT}) > 150
     assert api.post("/api/bible/plans/1/reschedule", json={"end_date": "2027-05-31"}).status_code == 422
 
 
@@ -135,7 +149,7 @@ def test_notes(api):
 
 def test_custom_plan_and_choosing_what_comes_next(api, clock):
     body = {"start_date": "2027-01-01", "reading_order": "custom", "first_books": ["John", "Ruth"]}
-    assert api.post("/api/bible/plans/year", json=body).json()["today"]["label"] == "John 1–4"
+    assert api.post("/api/bible/plans/year", json=body).json()["today"]["label"] == "John 1–3"
     before = api.get("/api/bible/plans/1").json()
     refs = {r["id"]: (r["book"], r["chapter"]) for r in before["readings"]}
     mark(api, before, before["readings"][:2])  # half of today's reading
@@ -149,8 +163,9 @@ def test_custom_plan_and_choosing_what_comes_next(api, clock):
     after = api.get("/api/bible/plans/1").json()["readings"]
     assert [(r["id"], r["read_on"]) for r in after[:2]] == [(r["id"], "2027-01-01") for r in before["readings"][:2]]
     assert {r["id"]: (r["book"], r["chapter"]) for r in after} == refs  # ids still mean the same chapter
-    assert [r["day"] for r in after] == [r["day"] for r in before["readings"]]
+    assert {r["day"] for r in after} == {r["day"] for r in before["readings"]}  # same days, same finish
     assert [(r["book"], r["chapter"]) for r in after[17:20]] == [("Romans", 16), ("John", 3), ("John", 4)]
+    assert max(by_day(after).values()) < 15 * 200
     assert api.put("/api/bible/plans/1/order", json={"books": ["Romans"]}).status_code == 409
 
 
@@ -163,3 +178,106 @@ def test_order_rules(api):
     api.post("/api/bible/plans/book", json={"books": ["Jude", "Titus"], "start_date": "2027-01-01"})
     s = api.put("/api/bible/plans/2/order", json={"books": ["Titus", "Jude"]}).json()
     assert (s["next"]["book"], s["reading_order"]) == ("Titus", None)
+
+
+def test_word_counts_match_the_books():
+    assert {book: len(words) for book, words in WORDS.items()} == BOOKS
+    assert 700_000 < sum(map(sum, WORDS.values())) < 800_000
+    everything = [(n, book, i + 1) for book, words in WORDS.items() for i, n in enumerate(words)]
+    assert (min(everything)[1:], max(everything)[1:]) == (("Psalms", 117), ("Psalms", 119))
+
+
+@pytest.mark.parametrize("start, end, days", [
+    ("2026-12-29", "2027-12-28", 365), ("2027-03-01", "2028-02-29", 366),
+    ("2028-01-01", "2028-12-31", 366), ("2028-02-29", "2029-02-28", 366),
+])
+@pytest.mark.parametrize("order", ["canonical", "mixed", "custom"])
+def test_a_year_is_a_year(api, start, end, days, order):
+    plan = year(api, order, start)
+    assert plan["end_date"] == end
+    assert (len(by_day(plan["readings"])), max(by_day(plan["readings"]))) == (days, end)
+
+
+@pytest.mark.parametrize("first", [[b] for b in BOOKS] + [list(BOOKS)[::-1], ["Psalms", "Luke", "Jude"]], ids=lambda b: b[0])
+def test_any_starting_book_gives_even_days(first):
+    _, readings = bible._year(bible.YearPlan(start_date="2027-01-01", reading_order="custom", first_books=first))
+    words = by_day(readings)
+    assert (len(readings), len(words), readings[0]["book"]) == (1189, 365, first[0])
+    assert 6 * 200 < min(words.values()) and max(words.values()) < 15 * 200
+
+
+def test_study_keeps_the_chosen_chapters_a_day(api):
+    for pace in (1, 2, 3, 7, 50):
+        body = {"books": ["Psalms", "John"], "start_date": "2027-01-01", "chapters_per_day": pace}
+        plan = api.post("/api/bible/plans/book", json=body).json()
+        counts = list(Counter(r["day"] for r in api.get(f"/api/bible/plans/{plan['id']}").json()["readings"]).values())
+        assert set(counts[:-1]) == {pace} and counts[-1] <= pace
+        s = api.put(f"/api/bible/plans/{plan['id']}/order", json={"books": ["John", "Psalms"]}).json()
+        moved = Counter(r["day"] for r in api.get(f"/api/bible/plans/{plan['id']}").json()["readings"])
+        assert (s["next"]["book"], list(moved.values())) == ("John", counts)
+
+
+def test_preview_matches_the_plan_and_saves_nothing(api):
+    for kind, body in (("year", {"reading_order": "mixed"}), ("year", {"reading_order": "custom", "first_books": ["John"]}),
+                       ("book", {"books": ["Ruth"], "chapters_per_day": 1}), ("book", {"books": ["Ruth"]})):
+        body |= {"start_date": "2027-01-01"}
+        before = len(api.get("/api/bible/plans").json())
+        preview = api.post(f"/api/bible/plans/{kind}/preview", json=body).json()
+        assert len(api.get("/api/bible/plans").json()) == before
+        plan = api.post(f"/api/bible/plans/{kind}", json=body).json()
+        assert (preview["chapters"], preview["end_date"], preview["daily_minutes"]) == (
+            plan["chapters_total"], plan["end_date"], plan["daily_minutes"])
+    assert preview == {"chapters": 4, "end_date": None, "daily_minutes": None, "total_minutes": 12}
+
+
+@pytest.mark.parametrize("order", ["canonical", "mixed"])
+@pytest.mark.parametrize("end", ["2027-06-01", "2027-06-02", "2027-06-30", "2027-12-31", "2028-12-31", "2031-06-01"])
+def test_catching_up_to_any_date(api, clock, order, end):
+    plan = year(api, order)
+    mark(api, plan, plan["readings"][:300])
+    clock("2027-06-01T18:00")
+    s = api.post("/api/bible/plans/1/reschedule", json={"end_date": end}).json()
+    unread = [r for r in api.get("/api/bible/plans/1").json()["readings"] if not r["read_on"]]
+    words = by_day(unread)
+    assert (len(unread), s["days_overdue"], s["end_date"]) == (889, 0, end)
+    assert max(words) == end and min(words) in ("2027-06-01", "2027-06-02")
+    days = (date.fromisoformat(end) - date(2027, 6, 1)).days + 1
+    if days < 400:
+        assert max(words.values()) < sum(words.values()) / days + 1000
+    for testament in (OLD_TESTAMENT, NEW_TESTAMENT):
+        mine = [(list(BOOKS).index(r["book"]), r["chapter"]) for r in unread if r["book"] in testament]
+        assert mine == sorted(mine)
+
+
+def test_catching_up_counts_what_was_read_today(api, clock):
+    plan = year(api)
+    clock("2027-02-01T18:00")
+    late = [r for r in plan["readings"] if r["day"] < "2027-02-01"]
+    s = api.get("/api/bible/plans/1").json()
+    assert s["catch_up_minutes"] == 11 and s["daily_minutes"]["typical"] == 10
+    mark(api, plan, late[:8])  # well over a day's worth
+    api.post("/api/bible/plans/1/reschedule", json={})
+    unread = [r for r in api.get("/api/bible/plans/1").json()["readings"] if not r["read_on"]]
+    assert min(by_day(unread)) == "2027-02-02"
+
+
+def test_older_plans_are_evened_out_once(api, clock):
+    plan = year(api, "canonical")
+    refs = [(r["book"], r["chapter"]) for r in plan["readings"]]
+    with db.tx() as conn:  # as it was made before: the same number of chapters every day
+        conn.execute("UPDATE bible_plans SET balanced = 0")
+        conn.executemany("UPDATE bible_readings SET day = ? WHERE id = ?",
+                         [((date(2027, 1, 1) + timedelta(days=i * 365 // 1189)).isoformat(), r["id"]) for i, r in enumerate(plan["readings"])])
+    old = api.get("/api/bible/plans/1").json()
+    assert old["daily_minutes"]["high"] > 20
+    mark(api, plan, plan["readings"][:2] + plan["readings"][500:503])
+    kept = {r["id"]: (r["day"], r["read_on"]) for r in api.get("/api/bible/plans/1").json()["readings"] if r["read_on"]}
+    bible.balance_older_plans()
+    new = api.get("/api/bible/plans/1").json()
+    assert {r["id"]: (r["day"], r["read_on"]) for r in new["readings"] if r["read_on"]} == kept and len(kept) == 5
+    assert [(r["book"], r["chapter"]) for r in new["readings"]] == refs
+    assert (new["end_date"], len(by_day(new["readings"]))) == ("2027-12-31", 365)
+    assert new["daily_minutes"]["high"] <= 14 and new["daily_minutes"]["low"] >= 6
+    api.patch("/api/bible/plans/1", json={"name": "Mine"})
+    bible.balance_older_plans()  # nothing left to do
+    assert api.get("/api/bible/plans/1").json()["readings"] == new["readings"]
