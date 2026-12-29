@@ -231,6 +231,8 @@ li.todo label > span { min-width: 0; } li.todo small { display: block; font-weig
 .legend .been { background: var(--been); } .legend .planned { background: var(--planned); }
 .world-side { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
 .world-side h2 { font-size: 1.8rem; }
+.showing { min-height: 225px; } .showing h2 { overflow-wrap: anywhere; }
+.next-up { padding: 14px 16px; border-radius: 16px; background: #ffffff1f; }
 .countdown { display: flex; gap: 22px; margin: 6px 0; }
 .countdown span { display: grid; } .countdown b { font-size: 3rem; line-height: 1; }
 .totals { display: flex; flex-wrap: wrap; gap: 12px 30px; padding-top: 20px; border-top: 1px solid #ffffff40; }

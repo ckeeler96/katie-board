@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import {
   api, type Airport, ApiError, type Drive, type Flight, type Live, type Place, type Status, type Town, type TravelMap, type Trip, useGet, useSave,
 } from "./api";
-import { addDays, clock, dayRange, shortDay } from "./dates";
+import { addDays, clock, dayRange, shortDay, toDate } from "./dates";
 import { Globe } from "./Globe";
 import { Choice, DeleteButton, Dialog, ErrorText, Field, Form } from "./ui";
 
@@ -44,6 +44,7 @@ export default function TravelPage({ today }: { today: string }) {
   const trips = useGet<Trip[]>("/travel/trips");
   const live = useLive(map.data?.routes ?? []);
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [shown, setShown] = useState<string>(); // what the globe is playing
   if (!map.data || !trips.data) return <ErrorText error={map.error ?? trips.error} />;
 
   const { routes, drives, places, next_trip: next, totals, countries } = map.data;
@@ -57,6 +58,13 @@ export default function TravelPage({ today }: { today: string }) {
   const ahead = trips.data.filter((t) => t.status !== "past");
   const past = trips.data.filter((t) => t.status === "past").reverse();
   const loose = { flights: routes.filter((f) => !f.trip_id), places: places.filter((p) => !p.trip_id) };
+  const outings = outingsOf(map.data, trips.data);
+  const showing = outings.find((o) => o.key === shown);
+  // Trips count too, even before any flight or drive has been added to them.
+  const soonest = [
+    ...(next ? [{ key: "", title: next.name, first: next.start_date, last: next.end_date, status: "planned" as Status }] : []),
+    ...outings.filter((o) => o.status === "planned" && o.first >= today),
+  ].sort((a, b) => a.first.localeCompare(b.first))[0] as Outing | undefined;
   const been = Object.keys(countries).filter((c) => countries[c] === "been").map(countryName).sort();
 
   return (
@@ -71,20 +79,20 @@ export default function TravelPage({ today }: { today: string }) {
         </div>
       </header>
       <section className="world">
-        <Globe map={map.data} live={live} />
+        <Globe map={map.data} live={live} onShow={setShown} />
         <div className="world-side">
           {live.map((l) => <LiveCard key={l.flight_id} live={l} flight={routes.find((f) => f.id === l.flight_id)} />)}
-          {next ? (
-            <div>
-              <small>Next trip</small>
-              <h2>{next.name}</h2>
-              <Countdown trip={next} flight={routes.find((f) => f.trip_id === next.id && f.status === "planned")} />
-              <p>{dayRange(next.start_date, next.end_date)}</p>
-            </div>
-          ) : (
+          {showing ? <Showing outing={showing} today={today} /> : !soonest && (
             <div>
               <h2>Where to next?</h2>
               <p>Add a flight or a road trip to see it on the globe.</p>
+            </div>
+          )}
+          {soonest && (
+            <div className="next-up">
+              <small>Next up</small>
+              <p><strong>{soonest.trip ?? soonest.title}</strong> · {inDays(daysFrom(today, soonest.first))}</p>
+              <small>{dayRange(soonest.first, soonest.last)}</small>
             </div>
           )}
           <dl className="totals">
@@ -120,17 +128,53 @@ export default function TravelPage({ today }: { today: string }) {
   );
 }
 
-function Countdown({ trip, flight }: { trip: Trip; flight?: Flight }) {
+type Outing = { key: string; title: string; trip?: string; first: string; last: string; status: Status; departs?: string };
+
+/** Each flight and drive the globe plays, under the same keys the globe uses. */
+function outingsOf(map: TravelMap, trips: Trip[]): Outing[] {
+  const tripName = (id: number | null) => trips.find((t) => t.id === id)?.name;
+  return [
+    ...map.routes.map((f) => ({
+      key: `f${f.id}`, title: `${f.origin.city} to ${f.destination.city}`, trip: tripName(f.trip_id),
+      first: f.departs_local.slice(0, 10), last: f.arrives_local.slice(0, 10), status: f.status, departs: f.departs_utc,
+    })),
+    ...map.drives.map((d) => ({
+      key: `d${d.id}`, title: d.stops.map((s) => s.name).join(" to "), trip: tripName(d.trip_id),
+      first: d.first_day, last: d.last_day, status: d.status,
+    })),
+  ];
+}
+
+const daysFrom = (today: string, day: string) => Math.round((toDate(day).getTime() - toDate(today).getTime()) / (24 * HOUR));
+const inDays = (n: number) => (n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`);
+
+function Showing({ outing, today }: { outing: Outing; today: string }) {
+  const days = daysFrom(today, outing.first);
+  return (
+    <div className="showing">
+      <h2>{outing.trip ?? outing.title}</h2>
+      {outing.trip && <p>{outing.title}</p>}
+      {outing.status === "been"
+        ? <p className="countdown"><span><b>Been</b></span></p>
+        : days < 0 || (days === 0 && !outing.departs)
+          ? <p className="countdown"><span><b>Now</b></span></p>
+          : <Countdown days={days} departs={outing.departs} />}
+      <p>{dayRange(outing.first, outing.last)}{outing.status === "been" && `, ${outing.last.slice(0, 4)}`}</p>
+    </div>
+  );
+}
+
+function Countdown({ days, departs }: { days: number; departs?: string }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 10_000);
     return () => clearInterval(timer);
   }, []);
-  const left = flight ? Date.parse(flight.departs_utc) - now : 0;
+  const left = departs ? Date.parse(departs) - now : 0;
   const parts: [number, string][] =
     left > 0
       ? [[Math.floor(left / (24 * HOUR)), "days"], [Math.floor(left / HOUR) % 24, "hours"], [Math.floor(left / 60_000) % 60, "min"]]
-      : [[trip.days_until, trip.days_until === 1 ? "day" : "days"]];
+      : [[Math.max(0, days), days === 1 ? "day" : "days"]];
   return (
     <p className="countdown">{parts.map(([n, unit]) => <span key={unit}><b>{n}</b>{unit}</span>)}</p>
   );

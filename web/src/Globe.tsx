@@ -56,7 +56,7 @@ function viewOf(route: Route): { center: Point; zoom: number } {
   return { center, zoom: Math.min(Math.max(zoom, 1), MAX_ZOOM) };
 }
 
-export function Globe({ map, live }: { map: TravelMap; live: Live[] }) {
+export function Globe({ map, live, onShow }: { map: TravelMap; live: Live[]; onShow: (key?: string) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [paused, setPaused] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [index, setIndex] = useState(0);
@@ -71,6 +71,8 @@ export function Globe({ map, live }: { map: TravelMap; live: Live[] }) {
   const airborne = flying.length ? routes.find((r) => r.flight === flying[0].flight_id) : undefined;
   const turn = tour.length ? index % tour.length : 0;
   const current: Route | undefined = airborne ?? tour[turn];
+  const shownKey = current?.key;
+  useEffect(() => onShow(shownKey), [shownKey, onShow]);
   const go = (by: number) => setIndex((turn + by + tour.length) % tour.length);
 
   // The drawing loop reads the latest values from here, so it never has to restart.
