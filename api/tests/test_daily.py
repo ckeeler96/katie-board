@@ -95,18 +95,11 @@ def test_todos(api, clock):
     assert api.post("/api/todos", json={"title": " "}).status_code == 422
 
 
-def test_adding_a_habit_can_check_it_off_too(api):
-    habit = api.post("/api/habits", json={"name": "Read", "done_on": "2027-01-01"}).json()
-    assert set(habit) == {"id", "name", "kind", "weekdays", "dose", "times"}
-    [shown] = api.get("/api/daily/2027-01-01").json()["habits"]
-    assert shown["that_day"]["done"] and shown["streak"] == 1
-    assert api.post("/api/habits", json={"name": "Later", "done_on": "2027-01-02"}).status_code == 422
-    assert len(api.get("/api/daily/2027-01-01").json()["habits"]) == 1  # nothing half-saved
-
-
 def test_doses(api, clock):
     vitamin = {"name": "Vitamin C", "kind": "vitamin", "dose": " 500 mg ", "times": 2}
-    assert api.post("/api/habits", json={**vitamin, "done_on": TODAY}).json()["dose"] == "500 mg"
+    assert api.post("/api/habits", json=vitamin).json()["dose"] == "500 mg"
+    assert day(api)["habits"][0]["that_day"]["taken"] == 0  # adding it doesn't check it off
+    api.put(f"/api/habits/1/days/{TODAY}", json={"taken": 1})
 
     def seen(when=TODAY):
         d = day(api, when)["habits"][0]["that_day"]

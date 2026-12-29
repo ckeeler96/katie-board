@@ -26,10 +26,6 @@ class HabitIn(Body):
     times: int = Field(1, ge=1, le=6, description="How many times a day")
 
 
-class NewHabit(HabitIn):
-    done_on: date | None = Field(None, description="Also check it off once for this day")
-
-
 class Done(Body):
     done: bool
 
@@ -165,12 +161,9 @@ def _log(conn, habit_id: int, day: date, taken: int) -> None:
 
 
 @router.post("/habits", status_code=201)
-def create_habit(body: NewHabit):
+def create_habit(body: HabitIn):
     with db.tx() as conn:
         habit_id = db.insert(conn, "habits", _habit_values(body))
-        if body.done_on:
-            _not_future(conn, body.done_on)
-            _log(conn, habit_id, body.done_on, 1)
         return _habit(get_or_404(conn, "habits", habit_id))
 
 

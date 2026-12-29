@@ -77,8 +77,8 @@ function Habits({ title, kind, data }: { title: string; kind: Habit["kind"]; dat
       {kind === "vitamin" && all.some((h) => h.week.some((d) => d.taken)) && <DoseHistory vitamins={all} />}
       {ideas.length > 0 && (
         <div className="ideas">
-          <p className="muted">{kind === "vitamin" ? "Tap to add and check off" : "Tap to add"}</p>
-          <div className="bubbles">{ideas.map((name) => <Idea key={name} name={name} kind={kind} day={data.day} />)}</div>
+          <p className="muted">Tap to add</p>
+          <div className="bubbles">{ideas.map((name) => <Idea key={name} name={name} kind={kind} />)}</div>
         </div>
       )}
       {editing && <HabitForm habit={editing === "new" ? undefined : editing} kind={kind} onClose={() => setEditing(null)} />}
@@ -86,13 +86,13 @@ function Habits({ title, kind, data }: { title: string; kind: Habit["kind"]; dat
   );
 }
 
-/** One tap adds it to the list. Vitamins are also checked off for the day on screen; habits are checked separately. */
-function Idea({ name, kind, day }: { name: string; kind: Habit["kind"]; day: string }) {
+/** A tap only adds it to the list. Checking it off is a separate step. */
+function Idea({ name, kind }: { name: string; kind: Habit["kind"] }) {
   const add = useSave();
   return (
     <>
       <button className="bubble" disabled={add.isPending}
-        onClick={() => add.mutate({ method: "POST", path: "/habits", body: { name, kind, done_on: kind === "vitamin" ? day : null } })}>
+        onClick={() => add.mutate({ method: "POST", path: "/habits", body: { name, kind } })}>
         <Plus size={14} aria-hidden /> {name}
       </button>
       <ErrorText error={add.error} />
