@@ -23,6 +23,7 @@ const pages = [
 ];
 
 const pageFromHash = () => {
+  if (location.pathname === "/oura") return "settings"; // coming back from Oura's sign-in
   const id = location.hash.slice(1);
   return pages.some((p) => p.id === id) ? id : "home";
 };

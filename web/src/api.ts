@@ -92,12 +92,22 @@ export type PlannedMeal = {
 };
 
 export type Habit = {
-  id: number; name: string; kind: "habit" | "vitamin"; weekdays: number[]; scheduled: boolean; done: boolean;
-  streak: number; week: { day: string; scheduled: boolean; done: boolean }[];
+  id: number; name: string; kind: "habit" | "vitamin"; weekdays: number[]; dose: string; times: number;
+  streak: number; that_day: HabitDay; week: (HabitDay & { day: string })[];
 };
+export type HabitDay = { scheduled: boolean; done: boolean; taken: number; times: number; dose: string };
 export type Measures = { day: string; water: number; mood: number | null; energy: number | null };
 export type Day = Measures & { note: string; water_goal: number; habits: Habit[]; recent: Measures[] };
 export type Todo = { id: number; title: string; notes: string; due: string | null; done_on: string | null };
+
+export type OuraStatus = {
+  app_saved: boolean; connected: boolean; last_success: string | null; problem: string | null; days_saved: number;
+};
+export type OuraNumbers = {
+  day: string; sleep: number | null; asleep_seconds: number | null; readiness: number | null;
+  activity: number | null; steps: number | null;
+};
+export type OuraDay = { numbers: OuraNumbers | null; connected: boolean; problem: string | null; days_saved: number };
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {

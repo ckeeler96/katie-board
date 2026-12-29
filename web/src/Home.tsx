@@ -6,6 +6,7 @@ import { ItemDialog, ItemRow, useItemDialog } from "./Calendar";
 import { addDays, covers, dayRange, longDay, shortDay } from "./dates";
 import { HabitRow, TodoRow } from "./Daily";
 import { mealDetail, openMealsAt, slots } from "./Meals";
+import { OuraLine } from "./Oura";
 import { ErrorText } from "./ui";
 
 function useNow() {
@@ -51,7 +52,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
   const todays = items.filter((i) => covers(i, today));
   const later = items.filter((i) => !covers(i, today)).slice(0, 6);
   const trip = travel.data?.next_trip;
-  const habits = daily.data?.habits.filter((h) => h.scheduled) ?? [];
+  const habits = daily.data?.habits.filter((h) => h.that_day.scheduled) ?? [];
   const due = todos.data?.filter((t) => (t.done_on ? t.done_on === today : t.due && t.due <= today)) ?? [];
   const toBuy = groceries.data?.items.filter((i) => !i.checked_at).length;
 
@@ -61,6 +62,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
         <div>
           <h1>{greeting}, {name}</h1>
           <p>{longDay(today)}</p>
+          <OuraLine day={today} />
         </div>
         <Sky now={now} />
       </section>
@@ -91,7 +93,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
             <section className="card">
               <header className="card-head">
                 <h2>Habits</h2>
-                <a href="#daily">{habits.filter((h) => h.done).length} of {habits.length}</a>
+                <a href="#daily">{habits.filter((h) => h.that_day.done).length} of {habits.length}</a>
               </header>
               <ul className="list">{habits.map((h) => <HabitRow key={h.id} habit={h} day={today} />)}</ul>
             </section>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { type Settings, useSave } from "./api";
+import { OuraSettings } from "./Oura";
 import { applyTheme, currentTheme, themes } from "./theme";
 import { Field, Form } from "./ui";
 
@@ -44,6 +45,7 @@ export function SettingsPage({ settings }: { settings: Settings }) {
             ))}
           </div>
         </section>
+        <OuraSettings />
         <section className="card">
           <h2>Time zone</h2>
           <p>{settings.timezone.replaceAll("_", " ")}</p>

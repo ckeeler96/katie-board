@@ -1,3 +1,4 @@
+import threading
 from contextlib import asynccontextmanager
 from typing import Annotated
 from zoneinfo import available_timezones
@@ -5,7 +6,7 @@ from zoneinfo import available_timezones
 from fastapi import Depends, FastAPI
 from pydantic import AfterValidator
 
-from . import auth, backup, bible, daily, db, events, food, travel
+from . import auth, backup, bible, daily, db, events, food, oura, travel
 from .common import Body, Title, save_setting, setting, today
 
 
@@ -25,13 +26,16 @@ async def lifespan(_: FastAPI):
             save_setting(conn, "timezone", "America/New_York")
             save_setting(conn, "display_name", "Katie")
     travel.airports()  # load now so the first request is fast
+    stop = threading.Event()
+    threading.Thread(target=oura.keep_checking, args=[stop], daemon=True).start()
     yield
+    stop.set()
 
 
 # The built-in API docs page is off because it loads scripts from an outside site.
 app = FastAPI(title="Katie Board", lifespan=lifespan, openapi_url=None)
 app.include_router(auth.router)
-for module in (events, bible, daily, food, travel, backup):
+for module in (events, bible, daily, food, oura, travel, backup):
     app.include_router(module.router, dependencies=[Depends(auth.require_login)])
 
 

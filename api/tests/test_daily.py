@@ -10,7 +10,7 @@ def day(api, when=TODAY):
 
 
 def log(api, when, done=True, habit=1):
-    return api.put(f"/api/habits/{habit}/days/{when}", json={"done": done}).status_code
+    return api.put(f"/api/habits/{habit}/days/{when}", json={"taken": int(done)}).status_code
 
 
 def test_empty_day(api):
@@ -44,7 +44,7 @@ def test_daily_streak(api, clock):
     for d in ("2026-12-28", "2026-12-30", "2026-12-31"):
         assert log(api, d) == 204
     h = day(api)["habits"][0]
-    assert (h["streak"], h["done"]) == (2, False)  # today isn't over, so the streak holds
+    assert (h["streak"], h["that_day"]["done"]) == (2, False)  # today isn't over, so the streak holds
     log(api, TODAY)
     log(api, TODAY)
     assert day(api)["habits"][0]["streak"] == 3
@@ -61,8 +61,8 @@ def test_streak_skips_days_off(api):
     for d in ("2026-12-25", "2026-12-28", "2026-12-30"):
         log(api, d)
     h = day(api)["habits"][0]
-    assert (h["streak"], h["scheduled"]) == (3, True)
-    assert day(api, "2026-12-31")["habits"][0]["scheduled"] is False
+    assert (h["streak"], h["that_day"]["scheduled"]) == (3, True)
+    assert day(api, "2026-12-31")["habits"][0]["that_day"]["scheduled"] is False
 
 
 def test_habit_editing(api):
@@ -71,7 +71,7 @@ def test_habit_editing(api):
     log(api, TODAY)
     renamed = api.put("/api/habits/1", json={"name": "D3", "kind": "vitamin", "weekdays": [4, 0]}).json()
     assert (renamed["name"], renamed["weekdays"]) == ("D3", [0, 4])
-    assert day(api)["habits"][0]["done"] is True
+    assert day(api)["habits"][0]["that_day"]["done"] is True
     for bad in ({"name": ""}, {"name": "x", "weekdays": [7]}, {"name": "x", "kind": "other"}):
         assert api.post("/api/habits", json=bad).status_code == 422
     assert api.delete("/api/habits/1").status_code == 204
@@ -93,3 +93,45 @@ def test_todos(api, clock):
     assert api.put("/api/todos/2", json={"title": "Moved", "due": None}).json()["due"] is None
     assert api.delete("/api/todos/2").status_code == 204
     assert api.post("/api/todos", json={"title": " "}).status_code == 422
+
+
+def test_adding_a_habit_can_check_it_off_too(api):
+    habit = api.post("/api/habits", json={"name": "Read", "done_on": "2027-01-01"}).json()
+    assert set(habit) == {"id", "name", "kind", "weekdays", "dose", "times"}
+    [shown] = api.get("/api/daily/2027-01-01").json()["habits"]
+    assert shown["that_day"]["done"] and shown["streak"] == 1
+    assert api.post("/api/habits", json={"name": "Later", "done_on": "2027-01-02"}).status_code == 422
+    assert len(api.get("/api/daily/2027-01-01").json()["habits"]) == 1  # nothing half-saved
+
+
+def test_doses(api, clock):
+    vitamin = {"name": "Vitamin C", "kind": "vitamin", "dose": " 500 mg ", "times": 2}
+    assert api.post("/api/habits", json={**vitamin, "done_on": TODAY}).json()["dose"] == "500 mg"
+
+    def seen(when=TODAY):
+        d = day(api, when)["habits"][0]["that_day"]
+        return d["taken"], d["times"], d["dose"], d["done"]
+
+    assert seen() == (1, 2, "500 mg", False)
+    assert day(api)["habits"][0]["streak"] == 0
+    url = f"/api/habits/1/days/{TODAY}"
+    api.put(url, json={"taken": 2})
+    assert seen() == (2, 2, "500 mg", True)
+    assert day(api)["habits"][0]["streak"] == 1
+
+    # A change today counts for today; a change tomorrow leaves today as it was.
+    api.put("/api/habits/1", json={**vitamin, "dose": "1000 mg"})
+    assert seen() == (2, 2, "1000 mg", True)
+    clock("2027-01-02T18:00")
+    api.put("/api/habits/1", json={**vitamin, "dose": "250 mg", "times": 3})
+    assert seen() == (2, 2, "1000 mg", True)
+    assert seen("2027-01-02") == (0, 3, "250 mg", False)
+    api.put(url, json={"taken": 1})  # correcting a past day keeps its own dose
+    assert seen() == (1, 2, "1000 mg", False)
+    assert [w["taken"] for w in day(api, "2027-01-02")["habits"][0]["week"]][-2:] == [1, 0]
+    api.put(url, json={"taken": 0})
+    assert seen()[0] == 0
+    for bad in ({"taken": -1}, {"taken": 7}, {}):
+        assert api.put(url, json=bad).status_code == 422
+    for bad in ({"times": 0}, {"times": 7}, {"dose": "x" * 61}):
+        assert api.put("/api/habits/1", json={**vitamin, **bad}).status_code == 422

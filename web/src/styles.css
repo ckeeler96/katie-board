@@ -159,6 +159,20 @@ progress::-moz-progress-bar { background: var(--accent); }
 .habit { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 9px 0; }
 .habit label, li.todo label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; cursor: pointer; font-weight: 550; overflow-wrap: anywhere; }
 .habit .flame { display: inline-flex; align-items: center; gap: 3px; color: #a3520f; font-weight: 650; font-size: .92rem; }
+.habit label small, .doses-row small { display: block; font-weight: 400; }
+.link { display: block; border: 0; padding: 3px 0; background: none; color: var(--accent); font-size: .88rem; text-decoration: underline; }
+.doses-row { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-weight: 550; overflow-wrap: anywhere; }
+.doses-row [role="group"] { display: flex; gap: 6px; }
+.dose-fields { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 12px; }
+.recent.doses tr > :first-child { width: 32%; overflow-wrap: anywhere; }
+.ideas { display: grid; gap: 8px; } .ideas p { margin: 0; font-size: .92rem; }
+.ideas .bubble { display: inline-flex; align-items: center; gap: 5px; }
+.oura { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.oura div { display: flex; flex-direction: column; } .oura dt { color: var(--muted); font-size: .92rem; }
+.oura dd { margin: 0; } .oura .score { font-size: 1.9rem; font-weight: 700; line-height: 1.2; }
+.hero .oura-line { font-size: 1rem; } .hero .oura-line a { color: inherit; }
+.steps { margin: 0; padding-left: 22px; display: grid; gap: 12px; }
+.copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; } .copy code { background: var(--tint); padding: 6px 10px; border-radius: 8px; overflow-wrap: anywhere; }
 .week-dots { display: flex; gap: 4px; }
 .week-dots i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #9aa69f; }
 .week-dots .done { background: var(--accent); border-color: var(--accent); } .week-dots .off { border-color: transparent; background: var(--line); }

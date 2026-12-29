@@ -19,6 +19,8 @@
 
 	handle {
 		root * /srv
+		# Oura's sign-in comes back here; the page itself finishes it.
+		rewrite /oura /
 		# Re-check pages every time so updates show up right away; built assets have unique names.
 		@pages not path /assets/*
 		header @pages Cache-Control no-cache

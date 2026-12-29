@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import Field
+from pydantic import Field, StringConstraints
 
 from . import db
 from .common import Body, Text, Title, get_or_404, save_setting, setting, today
@@ -14,6 +14,7 @@ WATER_GOAL = 8
 DONE_SHOWN_FOR = timedelta(days=30)
 
 Level = Annotated[int, Field(ge=1, le=5)]
+Dose = Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)]
 Weekday = Annotated[int, Field(ge=0, le=6, description="0 = Monday … 6 = Sunday")]
 
 
@@ -21,10 +22,20 @@ class HabitIn(Body):
     name: Title
     kind: Literal["habit", "vitamin"] = "habit"
     weekdays: list[Weekday] = Field([], description="Empty means every day")
+    dose: Dose = Field("", description="How much each time, such as 2000 IU")
+    times: int = Field(1, ge=1, le=6, description="How many times a day")
+
+
+class NewHabit(HabitIn):
+    done_on: date | None = Field(None, description="Also check it off once for this day")
 
 
 class Done(Body):
     done: bool
+
+
+class Taken(Body):
+    taken: int = Field(ge=0, le=6, description="Times done that day")
 
 
 class DayChange(Body):
@@ -69,19 +80,28 @@ def _habit(row) -> dict:
 
 
 def _habits_on(conn, day: date) -> list[dict]:
-    done: dict[int, set[date]] = {}
+    # The log keeps the dose of the time, so changing a dose doesn't rewrite the past.
+    logs: dict[int, dict[date, dict]] = {}
     for r in conn.execute("SELECT * FROM habit_log WHERE day <= ?", [day.isoformat()]):
-        done.setdefault(r["habit_id"], set()).add(date.fromisoformat(r["day"]))
+        logs.setdefault(r["habit_id"], {})[date.fromisoformat(r["day"])] = dict(r)
     week = [day - timedelta(days=n) for n in range(6, -1, -1)]
     habits = []
     for row in conn.execute("SELECT * FROM habits ORDER BY id"):
-        habit, days = _habit(row), done.get(row["id"], set())
+        habit, log = _habit(row), logs.get(row["id"], {})
+
+        def on(d: date) -> dict:
+            entry = log.get(d) or {"taken": 0, "times": habit["times"], "dose": ""}
+            return {
+                "scheduled": _scheduled(habit["weekdays"], d),
+                "taken": entry["taken"], "times": entry["times"], "dose": entry["dose"] or habit["dose"],
+                "done": entry["taken"] >= entry["times"],
+            }
+
         habits.append({
             **habit,
-            "scheduled": _scheduled(habit["weekdays"], day),
-            "done": day in days,
-            "streak": _streak(habit["weekdays"], days, day),
-            "week": [{"day": d, "scheduled": _scheduled(habit["weekdays"], d), "done": d in days} for d in week],
+            "streak": _streak(habit["weekdays"], {d for d in log if on(d)["done"]}, day),
+            "week": [{"day": d, **on(d)} for d in week],
+            "that_day": on(day),
         })
     return habits
 
@@ -130,13 +150,28 @@ def set_water_goal(body: WaterGoal):
 def _habit_values(body: HabitIn) -> dict:
     # Every weekday chosen is the same as every day.
     weekdays = sorted(set(body.weekdays))
-    return body.model_dump() | {"weekdays": json.dumps([] if len(weekdays) == 7 else weekdays)}
+    return body.model_dump(include={"name", "kind", "dose", "times"}) | {"weekdays": json.dumps([] if len(weekdays) == 7 else weekdays)}
+
+
+def _log(conn, habit_id: int, day: date, taken: int) -> None:
+    if taken == 0:
+        conn.execute("DELETE FROM habit_log WHERE habit_id = ? AND day = ?", [habit_id, day.isoformat()])
+        return
+    conn.execute(
+        """INSERT INTO habit_log (habit_id, day, taken, times, dose)
+           SELECT id, ?, ?, times, dose FROM habits WHERE id = ?
+           ON CONFLICT (habit_id, day) DO UPDATE SET taken = excluded.taken""",
+        [day.isoformat(), taken, habit_id])
 
 
 @router.post("/habits", status_code=201)
-def create_habit(body: HabitIn):
+def create_habit(body: NewHabit):
     with db.tx() as conn:
-        return _habit(get_or_404(conn, "habits", db.insert(conn, "habits", _habit_values(body))))
+        habit_id = db.insert(conn, "habits", _habit_values(body))
+        if body.done_on:
+            _not_future(conn, body.done_on)
+            _log(conn, habit_id, body.done_on, 1)
+        return _habit(get_or_404(conn, "habits", habit_id))
 
 
 @router.put("/habits/{habit_id}")
@@ -144,6 +179,9 @@ def replace_habit(habit_id: int, body: HabitIn):
     with db.tx() as conn:
         get_or_404(conn, "habits", habit_id)
         db.update(conn, "habits", habit_id, _habit_values(body))
+        # Today isn't history yet, so a new dose counts for it too.
+        conn.execute("UPDATE habit_log SET dose = ?, times = ? WHERE habit_id = ? AND day = ?",
+                     [body.dose, body.times, habit_id, today(conn).isoformat()])
         return _habit(get_or_404(conn, "habits", habit_id))
 
 
@@ -156,14 +194,11 @@ def delete_habit(habit_id: int):
 
 
 @router.put("/habits/{habit_id}/days/{day}", status_code=204)
-def log_habit(habit_id: int, day: date, body: Done):
+def log_habit(habit_id: int, day: date, body: Taken):
     with db.tx() as conn:
         get_or_404(conn, "habits", habit_id)
         _not_future(conn, day)
-        if body.done:
-            conn.execute("INSERT OR IGNORE INTO habit_log VALUES (?, ?)", [habit_id, day.isoformat()])
-        else:
-            conn.execute("DELETE FROM habit_log WHERE habit_id = ? AND day = ?", [habit_id, day.isoformat()])
+        _log(conn, habit_id, day, body.taken)
 
 
 # ---------- To-dos ----------

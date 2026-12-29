@@ -7,7 +7,8 @@
 3. Everything under "Later", in whatever order Katie likes
 4. **Money**, last of all
 
-Done: Home, Calendar, Bible, Travel, Groceries and meals, Habits, Trackers, To-dos, Daily notes.
+Done: Home, Calendar, Bible, Travel, Groceries and meals, Habits, Trackers, To-dos, Daily notes,
+Vitamin doses, Oura ring.
 
 ## Next: the rest of daily life
 
@@ -34,6 +35,7 @@ Done: Home, Calendar, Bible, Travel, Groceries and meals, Habits, Trackers, To-d
 **Travel extras**
 - [ ] Packing and trip prep checklist
 - [ ] States visited
+- [ ] Flight status such as delays, from a service like FlightAware
 
 **Around the app**
 - [ ] Search

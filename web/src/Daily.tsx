@@ -1,7 +1,8 @@
 import { Droplet, Flame, Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type Day, type Habit, type Todo, useGet, useSave } from "./api";
+import { type Day, type Habit, type HabitDay, type Todo, useGet, useSave } from "./api";
 import { addDays, format, longDay, shortDay } from "./dates";
+import { OuraCard } from "./Oura";
 import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form, Stepper } from "./ui";
 
 const MOODS = ["Rough", "Low", "Okay", "Good", "Great"];
@@ -33,6 +34,7 @@ export function DailyPage({ today }: { today: string }) {
         </div>
         {data.data && (
           <div className="stack">
+            <OuraCard day={day} isToday={day === today} />
             <Measures data={data.data} />
             <Note key={day} day={day} saved={data.data.note} />
           </div>
@@ -46,31 +48,18 @@ export function DailyPage({ today }: { today: string }) {
 
 function Habits({ title, kind, data }: { title: string; kind: Habit["kind"]; data: Day }) {
   const [editing, setEditing] = useState<Habit | "new" | null>(null);
-  const add = useSave();
   const all = data.habits.filter((h) => h.kind === kind);
-  const due = all.filter((h) => h.scheduled);
-  const off = all.filter((h) => !h.scheduled);
+  const due = all.filter((h) => h.that_day.scheduled);
+  const off = all.filter((h) => !h.that_day.scheduled);
+  const names = all.map((h) => h.name.toLowerCase());
+  const ideas = IDEAS[kind].filter((name) => !names.includes(name.toLowerCase()));
   return (
     <section className="card">
       <header className="card-head">
         <h2>{title}</h2>
-        {due.length > 0 && <span className="muted">{due.filter((h) => h.done).length} of {due.length}</span>}
+        {due.length > 0 && <span className="muted">{due.filter((h) => h.that_day.done).length} of {due.length}</span>}
         <button className="button small" aria-label={`Add to ${title.toLowerCase()}`} onClick={() => setEditing("new")}><Plus size={16} /> Add</button>
       </header>
-      {!all.length && (
-        <>
-          <p className="muted">Tap one to start, or add your own.</p>
-          <div className="bubbles">
-            {IDEAS[kind].map((name) => (
-              <button key={name} className="bubble" disabled={add.isPending}
-                onClick={() => add.mutate({ method: "POST", path: "/habits", body: { name, kind } })}>
-                {name}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-      <ErrorText error={add.error} />
       <ul className="list">{due.map((h) => <HabitRow key={h.id} habit={h} day={data.day} onEdit={setEditing} />)}</ul>
       {off.length > 0 && (
         <details>
@@ -85,22 +74,88 @@ function Habits({ title, kind, data }: { title: string; kind: Habit["kind"]; dat
           </ul>
         </details>
       )}
+      {kind === "vitamin" && all.some((h) => h.week.some((d) => d.taken)) && <DoseHistory vitamins={all} />}
+      {ideas.length > 0 && (
+        <div className="ideas">
+          <p className="muted">Tap to add and check off</p>
+          <div className="bubbles">{ideas.map((name) => <Idea key={name} name={name} kind={kind} day={data.day} />)}</div>
+        </div>
+      )}
       {editing && <HabitForm habit={editing === "new" ? undefined : editing} kind={kind} onClose={() => setEditing(null)} />}
     </section>
   );
 }
 
+/** One tap adds it to the list, already checked off for the day on screen. */
+function Idea({ name, kind, day }: { name: string; kind: Habit["kind"]; day: string }) {
+  const add = useSave();
+  return (
+    <>
+      <button className="bubble" disabled={add.isPending}
+        onClick={() => add.mutate({ method: "POST", path: "/habits", body: { name, kind, done_on: day } })}>
+        <Plus size={14} aria-hidden /> {name}
+      </button>
+      <ErrorText error={add.error} />
+    </>
+  );
+}
+
+function DoseHistory({ vitamins }: { vitamins: Habit[] }) {
+  const amount = (d: HabitDay) => (d.taken ? `${d.taken}/${d.times}` : d.scheduled ? "–" : "");
+  return (
+    <details>
+      <summary>Last 7 days</summary>
+      <table className="recent doses">
+        <thead><tr><td />{vitamins[0].week.map((d) => <th key={d.day} scope="col">{format(d.day, { weekday: "short" })}</th>)}</tr></thead>
+        <tbody>
+          {vitamins.map((v) => (
+            <tr key={v.id}>
+              <th scope="row">{v.name}</th>
+              {v.week.map((d) => <td key={d.day} title={d.taken && d.dose ? `${d.dose} each` : undefined}>{amount(d)}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  );
+}
+
 export function HabitRow({ habit, day, onEdit }: { habit: Habit; day: string; onEdit?: (habit: Habit) => void }) {
-  const save = useSave();
-  const done = save.isPending ? !habit.done : habit.done;
+  const save = useSave(undefined, `habit-${habit.id}`);
+  const { times, dose } = habit.that_day;
+  // Show a tap at once, and keep taking taps while it saves.
+  const [tapped, setTapped] = useState<number | null>(null);
+  const taken = tapped ?? habit.that_day.taken;
+  const done = taken >= times;
+  const log = (next: number) => {
+    setTapped(next);
+    save.mutate(
+      { method: "PUT", path: `/habits/${habit.id}/days/${day}`, body: { taken: next } },
+      { onSettled: () => setTapped(null) }, // only runs for the newest tap
+    );
+  };
+  const detail = [dose, times > 1 && `${taken} of ${times} taken`].filter(Boolean).join(" · ");
   const count = habit.week.filter((d) => d.done).length;
+  const addDose = onEdit && habit.kind === "vitamin" && !dose && (
+    <button className="link" onClick={() => onEdit(habit)}>Add dose</button>
+  );
   return (
     <li className="habit">
-      <label>
-        <Check label={habit.name} checked={done} disabled={save.isPending}
-          onChange={() => save.mutate({ method: "PUT", path: `/habits/${habit.id}/days/${day}`, body: { done: !habit.done } })} />
-        <span className={done ? "done" : ""}>{habit.name}</span>
-      </label>
+      {times === 1 ? (
+        <label>
+          <Check label={habit.name} checked={done} onChange={() => log(done ? 0 : 1)} />
+          <span><span className={done ? "done" : ""}>{habit.name}</span>{detail && <small>{detail}</small>}{addDose}</span>
+        </label>
+      ) : (
+        <div className="doses-row">
+          <span role="group" aria-label={`${habit.name} doses`}>
+            {Array.from({ length: times }, (_, i) => i + 1).map((n) => (
+              <Check key={n} label={`${habit.name}, dose ${n}`} checked={n <= taken} onChange={() => log(n === taken ? n - 1 : n)} />
+            ))}
+          </span>
+          <span><span className={done ? "done" : ""}>{habit.name}</span><small>{detail}</small>{addDose}</span>
+        </div>
+      )}
       {habit.streak > 1 && <span className="flame" title="In a row" aria-label={`${habit.streak} in a row`}><Flame size={16} aria-hidden /> {habit.streak}</span>}
       {onEdit && (
         <>
@@ -119,18 +174,32 @@ function HabitForm({ habit, kind, onClose }: { habit?: Habit; kind: Habit["kind"
   const [name, setName] = useState(habit?.name ?? "");
   const [often, setOften] = useState<"daily" | "some">(habit?.weekdays.length ? "some" : "daily");
   const [weekdays, setWeekdays] = useState(habit?.weekdays ?? []);
+  const [dose, setDose] = useState(habit?.dose ?? "");
+  const [times, setTimes] = useState(habit?.times ?? 1);
   const save = useSave(onClose);
   const path = habit ? `/habits/${habit.id}` : "/habits";
   return (
     <Dialog title={habit ? `Change ${habit.name}` : kind === "habit" ? "New habit" : "New vitamin"} onClose={onClose}>
       <Form
         submit="Save" busy={save.isPending || (often === "some" && !weekdays.length)} error={save.error}
-        onSubmit={() => save.mutate({ method: habit ? "PUT" : "POST", path, body: { name, kind, weekdays: often === "some" ? weekdays : [] } })}
+        onSubmit={() => save.mutate({ method: habit ? "PUT" : "POST", path, body: { name, kind, dose, times, weekdays: often === "some" ? weekdays : [] } })}
         extra={habit && (
           <DeleteButton question={`Delete “${habit.name}” and its history?`} busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />
         )}
       >
         <Field label="Name"><input required autoFocus maxLength={200} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        {kind === "vitamin" && (
+          <div className="dose-fields">
+            <Field label="Dose each time" hint="As written on the bottle, such as 2000 IU">
+              <input maxLength={60} value={dose} onChange={(e) => setDose(e.target.value)} />
+            </Field>
+            <Field label="Times a day">
+              <select value={times} onChange={(e) => setTimes(Number(e.target.value))}>
+                {[1, 2, 3, 4, 5, 6].map((n) => <option key={n}>{n}</option>)}
+              </select>
+            </Field>
+          </div>
+        )}
         <Choice<"daily" | "some">
           legend="How often?" value={often} onChange={setOften}
           options={[{ value: "daily", label: "Every day" }, { value: "some", label: "Certain days" }]}

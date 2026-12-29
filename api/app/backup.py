@@ -9,7 +9,7 @@ from fastapi import APIRouter
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
-from . import db
+from . import db, oura
 from .common import today
 
 router = APIRouter(prefix="/api", tags=["backup"])
@@ -30,7 +30,8 @@ def download_backup():
         try:
             source.backup(copy)
             copy.execute("DELETE FROM sessions")
-            copy.execute("DELETE FROM settings WHERE key = 'password_check'")
+            copy.executemany("DELETE FROM settings WHERE key = ?", [[k] for k in ("password_check", *oura.PRIVATE)])
+            copy.commit()
             copy.execute("VACUUM")
             day = today(copy)
         finally:

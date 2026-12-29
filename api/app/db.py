@@ -132,6 +132,19 @@ MIGRATIONS = [
         due TEXT, done_on TEXT
     );
     """,
+    """
+    CREATE TABLE oura_days (
+        day TEXT PRIMARY KEY,
+        sleep INTEGER, asleep_seconds INTEGER, readiness INTEGER, activity INTEGER, steps INTEGER
+    );
+    """,
+    """
+    ALTER TABLE habits ADD COLUMN dose TEXT NOT NULL DEFAULT '';
+    ALTER TABLE habits ADD COLUMN times INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE habit_log ADD COLUMN taken INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE habit_log ADD COLUMN times INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE habit_log ADD COLUMN dose TEXT NOT NULL DEFAULT '';
+    """,
 ]
 
 

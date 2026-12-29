@@ -39,11 +39,26 @@ internet.
 "Launch at login" in Tailscale's. The board and its address then come back after a restart. The Mac
 must be awake for other devices to reach it.
 
+## Connect an Oura ring (optional)
+
+On the Mac, open Settings → **Oura ring** → **Set it up** and follow the steps. It needs an Oura account
+with an active membership. Oura has each person register their own free "application", which gives the
+Client ID and Client Secret to paste in. The board then shows sleep, readiness, activity and steps on
+Daily and Home, starting with the last 30 days.
+
+The Client Secret and sign-in are kept in the `data` folder and left out of downloaded backups, so
+connect again after restoring one. If `PORT` changes, the Redirect URI at Oura has to change too.
+
 ## Data comes in, not out
 
-Everything is stored in the `data` folder on the Mac. The app makes one kind of outside request: near the time of a
-flight, it sends that flight's callsign to adsb.lol to look up the plane's position. There is no
-analytics or tracking, and the page is blocked from contacting any other server. ESV links open
+Everything is stored in the `data` folder on the Mac. The app makes two kinds of outside request:
+
+- **Flights:** near the time of a flight, it sends that flight's callsign to adsb.lol to look up the
+  plane's position.
+- **Oura, only once connected:** about once an hour it asks Oura for new numbers. It sends the sign-in
+  details Oura issued and the dates it wants, nothing from the board.
+
+There is no analytics or tracking, and the page is blocked from contacting any other server. ESV links open
 esv.org only when clicked.
 
 ## Day to day
@@ -72,7 +87,8 @@ docker compose up -d
 
 ## What it does
 
-- **Daily** – habits and vitamins with streaks, on any days of the week; water, mood and energy; a note
+- **Daily** – habits and vitamins with streaks, on any days of the week; vitamin doses, up to six a day,
+  where past days keep the dose taken then; Oura numbers once connected; water, mood and energy; a note
   for each day; and to-dos, which also show on the calendar when they have a due date.
 - **Calendar** – one-time, all-day and repeating events; change or cancel a single date of a series.
   `GET /api/calendar` also includes trips, flights and Bible readings.
