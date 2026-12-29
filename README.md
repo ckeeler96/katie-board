@@ -13,12 +13,40 @@ A private, self-hosted life dashboard. It runs on a Mac in Docker and is used fr
 3. Run `docker compose up -d --build`.
 4. Open <http://localhost:8080> and log in.
 
-**Phone or iPad:** on the same Wi-Fi, open `http://<mac-name>.local:8080`. The name is in
-System Settings → General → Sharing. The Mac must be awake with Docker Desktop running; allow
-incoming connections if macOS asks.
+## Reach it from other devices (Tailscale)
 
-The connection is plain HTTP, so use it only on a trusted home network. Do not forward the port to
-the internet.
+The board only listens on the Mac itself, so nobody on the same Wi-Fi can open it. Your own devices
+reach it over a private Tailscale network, at an address that stays the same at home or away.
+
+1. Install [Tailscale](https://tailscale.com/download) on the Mac and on each phone, iPad or
+   computer. Sign in to the **same account** on all of them.
+2. On the Mac, run this once:
+
+   ```sh
+   tailscale serve --bg --tcp 80 tcp://localhost:8080
+   ```
+
+   If `tailscale` is not found, use `/Applications/Tailscale.app/Contents/MacOS/Tailscale` instead.
+3. Run `tailscale ip -4` to see the Mac's address, such as `100.101.102.103`.
+4. On the other devices, open `http://` followed by that address. On an iPhone or iPad, use
+   Share → **Add to Home Screen** to open it like an app.
+
+Tailscale encrypts the traffic between devices. The address belongs to this Mac: moving the board to
+another Mac means a new one. Do not use `tailscale funnel`, which would put the board on the public
+internet.
+
+**Start by itself:** turn on "Start Docker Desktop when you sign in" in Docker Desktop's settings and
+"Launch at login" in Tailscale's. The board and its address then come back after a restart. The Mac
+must be awake for other devices to reach it.
+
+## Data comes in, not out
+
+Everything is stored on the Mac. The app makes one kind of outside request: near the time of a
+flight, it sends that flight's callsign to adsb.lol to look up the plane's position. There is no
+analytics or tracking, and the page is blocked from contacting any other server. ESV links open
+esv.org only when clicked.
+
+## Day to day
 
 - **Stop:** `docker compose down`. Data is kept. Adding `-v` **deletes all data**.
 - **Update:** `git pull && docker compose up -d --build`
@@ -61,5 +89,3 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
 cd web && npm ci && npm run dev   # front end with live reload; needs the app running on port 8080
 ```
-
-Interactive API reference: <http://localhost:8080/docs>

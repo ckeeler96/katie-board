@@ -24,6 +24,13 @@ def test_every_data_route_needs_login(anon):
     assert checked > 30
 
 
+def test_page_cannot_contact_other_servers(anon):
+    for path in ("/api/health", "/api/settings"):
+        assert "default-src 'self'" in anon.get(path).headers["content-security-policy"]
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert anon.get(path).status_code == 404
+
+
 def test_wrong_password_and_lockout(anon):
     for _ in range(10):
         assert anon.post("/api/login", json={"password": "nope"}).status_code == 401

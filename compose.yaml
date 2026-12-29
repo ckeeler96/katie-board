@@ -4,7 +4,8 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      - "${PORT:-8080}:8000"
+      # This Mac only. Other devices come in through Tailscale; see the README.
+      - "127.0.0.1:${PORT:-8080}:8000"
     environment:
       APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in the .env file}
       LIVE_FLIGHTS: ${LIVE_FLIGHTS:-true}
