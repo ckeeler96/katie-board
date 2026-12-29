@@ -184,7 +184,7 @@ function HabitForm({ habit, kind, onClose }: { habit?: Habit; kind: Habit["kind"
         submit="Save" busy={save.isPending || (often === "some" && !weekdays.length)} error={save.error}
         onSubmit={() => save.mutate({ method: habit ? "PUT" : "POST", path, body: { name, kind, dose, times, weekdays: often === "some" ? weekdays : [] } })}
         extra={habit && (
-          <DeleteButton question={`Delete “${habit.name}” and its history?`} busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />
+          <DeleteButton busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />
         )}
       >
         <Field label="Name"><input required autoFocus maxLength={200} value={name} onChange={(e) => setName(e.target.value)} /></Field>
@@ -420,7 +420,7 @@ function TodoForm({ todo, onClose }: { todo: Todo; onClose: () => void }) {
       <Form
         submit="Save" busy={save.isPending} error={save.error}
         onSubmit={() => save.mutate({ method: "PUT", path, body: { ...form, due: form.due || null } })}
-        extra={<DeleteButton question={`Delete “${todo.title}”?`} busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />}
+        extra={<DeleteButton busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />}
       >
         <Field label="What"><input required maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
         <Field label="Due" hint="Shows on Home and the calendar"><input type="date" value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} /></Field>

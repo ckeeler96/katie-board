@@ -117,7 +117,7 @@ def test_archive_hides_from_calendar_and_delete_keeps_notes(api):
     assert api.get("/api/calendar", params=day).json() == []
     assert api.get("/api/bible/plans").json() == []
     assert len(api.get("/api/bible/plans", params={"archived": True}).json()) == 1
-    assert api.delete("/api/bible/plans/1").status_code == 204
+    assert api.delete("/api/bible/plans/1").status_code == 200
     assert len(api.get("/api/bible/notes").json()) == 1
 
 
@@ -128,7 +128,7 @@ def test_notes(api):
     assert len(api.get("/api/bible/notes", params={"book": "John", "chapter": 3}).json()) == 1
     changed = api.put("/api/bible/notes/2", json={"book": "John", "chapter": 4, "body": "Edited"}).json()
     assert (changed["chapter"], changed["body"]) == (4, "Edited")
-    assert api.delete("/api/bible/notes/2").status_code == 204
+    assert api.delete("/api/bible/notes/2").status_code == 200
     for bad in ({"book": "Jude", "chapter": 2, "body": "x"}, {"book": "Jude", "body": ""}):
         assert api.post("/api/bible/notes", json=bad).status_code == 422
 

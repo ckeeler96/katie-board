@@ -51,7 +51,7 @@ def test_list_adds_up_checks_off_and_clears(api):
     assert api.post(url, json={"checked": True}).json()["checked_at"]
     api.post("/api/groceries/items", json={"name": "Milk"})  # bought already, so this is a new one
     assert len(api.get("/api/groceries").json()["items"]) == 2
-    assert api.post("/api/groceries/clear-checked").status_code == 204
+    assert api.post("/api/groceries/clear-checked").status_code == 200
     assert on_list(api) == {"Milk": ""}
     assert api.post("/api/groceries/items", json={"name": " "}).status_code == 422
     assert api.post("/api/groceries/items", json={"name": "Milk", "section": "Moon"}).status_code == 422
@@ -71,7 +71,7 @@ def test_remembers_section_and_store(api):
     assert api.post("/api/groceries/items", json={"name": "Hummus", "store_id": 99}).status_code == 404
 
     assert api.put(f"/api/stores/{store}", json={"name": "COSTCO"}).json()["name"] == "COSTCO"
-    assert api.delete(f"/api/stores/{store}").status_code == 204
+    assert api.delete(f"/api/stores/{store}").status_code == 200
     assert {i["store_id"] for i in api.get("/api/groceries").json()["items"]} == {None}
 
 
@@ -102,7 +102,7 @@ def test_changing_a_planned_meal(api):
     assert api.put("/api/meal-plan/1", json=entry | {"meal_id": soup}).json()["to_shop"] is True
     for bad in ({"meal_id": None}, {"title": "Both"}, {"slot": "brunch"}):
         assert api.put("/api/meal-plan/1", json=entry | bad).status_code == 422
-    assert api.delete("/api/meal-plan/1").status_code == 204
+    assert api.delete("/api/meal-plan/1").status_code == 200
 
 
 def test_meal_rename_and_delete_follow_into_the_plan(api):

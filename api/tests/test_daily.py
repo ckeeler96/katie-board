@@ -74,7 +74,7 @@ def test_habit_editing(api):
     assert day(api)["habits"][0]["that_day"]["done"] is True
     for bad in ({"name": ""}, {"name": "x", "weekdays": [7]}, {"name": "x", "kind": "other"}):
         assert api.post("/api/habits", json=bad).status_code == 422
-    assert api.delete("/api/habits/1").status_code == 204
+    assert api.delete("/api/habits/1").status_code == 200
     assert day(api)["habits"] == []
 
 
@@ -91,7 +91,7 @@ def test_todos(api, clock):
     assert titles() == ["Later", "Someday"]  # finished long ago
     assert api.post("/api/todos/3/done", json={"done": False}).json()["done_on"] is None
     assert api.put("/api/todos/2", json={"title": "Moved", "due": None}).json()["due"] is None
-    assert api.delete("/api/todos/2").status_code == 204
+    assert api.delete("/api/todos/2").status_code == 200
     assert api.post("/api/todos", json={"title": " "}).status_code == 422
 
 

@@ -286,7 +286,7 @@ function GroceryList() {
             maxLength={200} aria-label="Amount" autoComplete="off" placeholder="Amount"
             value={quantity} onChange={(e) => setQuantity(e.target.value)}
           />
-          <button className="button primary" aria-label="Add" disabled={add.isPending}><Plus size={18} /></button>
+          <button className="button primary" aria-label="Add item" disabled={add.isPending}><Plus size={18} /></button>
         </form>
         <ErrorText error={add.error ?? clear.error} />
         {!toBuy.length && <p className="muted">{bought.length ? "That's everything!" : "Nothing to buy. Add something above, or plan your week."}</p>}
@@ -402,7 +402,7 @@ function StoreRow({ store }: { store: Store }) {
         <input required maxLength={200} aria-label={`Name of ${store.name}`} value={name} onChange={(e) => setName(e.target.value)} />
         {name !== store.name && <button className="button small" disabled={save.isPending}>Rename</button>}
         <DeleteButton
-          question={`Remove ${store.name}? Its items stay on your list.`} label="Remove" busy={save.isPending}
+          label="Remove" busy={save.isPending}
           onDelete={() => save.mutate({ method: "DELETE", path })}
         />
       </form>
@@ -503,7 +503,7 @@ function MealForm(props: { meal?: Meal; name?: string; onClose: () => void; onSa
           })
         }
         extra={meal && (
-          <DeleteButton busy={save.isPending} question={`Delete the recipe for “${meal.name}”? Days it's planned for keep its name.`}
+          <DeleteButton busy={save.isPending}
             onDelete={() => save.mutate({ method: "DELETE", path: `/meals/${meal.id}` })} />
         )}
       >

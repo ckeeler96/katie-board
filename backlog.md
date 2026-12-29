@@ -40,7 +40,7 @@ Vitamin doses, Oura ring, Road trips.
 **Around the app**
 - [ ] Search
 - [ ] Notifications
-- [ ] Dark mode
+- [x] Dark mode, following the device
 - [ ] Quick-add buttons
 - [ ] Updates with `docker pull` from a private registry
 

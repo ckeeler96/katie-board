@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import Field, StringConstraints
 
-from . import db
+from . import db, undo
 from .common import Body, Text, Title, get_or_404, today, utcnow
 
 router = APIRouter(prefix="/api", tags=["food"])
@@ -216,17 +216,17 @@ def check_item(item_id: int, body: ItemCheck):
         return dict(get_or_404(conn, "grocery_items", item_id))
 
 
-@router.delete("/groceries/items/{item_id}", status_code=204)
+@router.delete("/groceries/items/{item_id}")
 def delete_item(item_id: int):
     with db.tx() as conn:
         get_or_404(conn, "grocery_items", item_id)
-        conn.execute("DELETE FROM grocery_items WHERE id = ?", [item_id])
+        return undo.remove(conn, "grocery_items", "id = ?", [item_id])
 
 
-@router.post("/groceries/clear-checked", status_code=204)
+@router.post("/groceries/clear-checked")
 def clear_checked():
     with db.tx() as conn:
-        conn.execute("DELETE FROM grocery_items WHERE checked_at IS NOT NULL")
+        return undo.remove(conn, "grocery_items", "checked_at IS NOT NULL", [], "Cart cleared")
 
 
 def _free_name(conn, table: str, name: str, row_id: int | None = None) -> None:
@@ -251,12 +251,12 @@ def rename_store(store_id: int, body: StoreIn):
         return dict(get_or_404(conn, "stores", store_id))
 
 
-@router.delete("/stores/{store_id}", status_code=204)
+@router.delete("/stores/{store_id}")
 def delete_store(store_id: int):
     """Its items stay on the list, for any store."""
     with db.tx() as conn:
         get_or_404(conn, "stores", store_id)
-        conn.execute("DELETE FROM stores WHERE id = ?", [store_id])
+        return undo.remove(conn, "stores", "id = ?", [store_id])
 
 
 # ---------- Saved meals ----------
@@ -305,12 +305,12 @@ def replace_meal(meal_id: int, body: MealIn):
         return _save_ingredients(conn, meal_id, body)
 
 
-@router.delete("/meals/{meal_id}", status_code=204)
+@router.delete("/meals/{meal_id}")
 def delete_meal(meal_id: int):
     """Days it was planned for keep its name."""
     with db.tx() as conn:
         get_or_404(conn, "meals", meal_id)
-        conn.execute("DELETE FROM meals WHERE id = ?", [meal_id])
+        return undo.remove(conn, "meals", "id = ?", [meal_id])
 
 
 # ---------- The week ----------
@@ -363,11 +363,11 @@ def change_planned_meal(entry_id: int, body: PlanIn):
         return _entry(conn.execute(f"{_PLAN} WHERE p.id = ?", [entry_id]).fetchone())
 
 
-@router.delete("/meal-plan/{entry_id}", status_code=204)
+@router.delete("/meal-plan/{entry_id}")
 def remove_planned_meal(entry_id: int):
     with db.tx() as conn:
         get_or_404(conn, "meal_plan", entry_id)
-        conn.execute("DELETE FROM meal_plan WHERE id = ?", [entry_id])
+        return undo.remove(conn, "meal_plan", "id = ?", [entry_id])
 
 
 @router.post("/meal-plan/shop")

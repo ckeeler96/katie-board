@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { say } from "./toast";
 
 export type Settings = { display_name: string; timezone: string; today: string };
 
@@ -156,6 +157,8 @@ export function useSave<T = unknown>(onSaved?: (result: T) => void, queue?: stri
     onSuccess: async (result) => {
       await client.invalidateQueries();
       onSaved?.(result);
+      const gone = result as { undo?: string; label?: string } | undefined;
+      if (gone?.undo && gone.label) say(gone.label, gone.undo); // everything deleted can be taken back
     },
   });
 }

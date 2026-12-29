@@ -1,6 +1,19 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef } from "react";
-import type { ApiError } from "./api";
+import { type ApiError, useSave } from "./api";
+import { say, Toast } from "./toast";
+
+/** The message bar. An open dialog shows its own copy, as it covers and blocks the page's. */
+export function Notice() {
+  const { mutate } = useSave();
+  return (
+    <Toast
+      onUndo={(token) => mutate({ method: "POST", path: `/undo/${token}` }, {
+        onSuccess: () => say("It's back"), onError: (error) => say(error.message),
+      })}
+    />
+  );
+}
 
 export function Dialog(props: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -27,6 +40,7 @@ export function Dialog(props: { title: string; onClose: () => void; children: Re
         </button>
       </header>
       {props.children}
+      <Notice />
     </dialog>
   );
 }
@@ -102,14 +116,14 @@ export function Choice<T extends string>(props: {
   );
 }
 
-/** Deleting asks once, in the browser's own dialog. */
-export function DeleteButton(props: { question: string; label?: string; busy?: boolean; onDelete: () => void }) {
+/** Deletes right away; the message that follows offers Undo. */
+export function DeleteButton(props: { label?: string; busy?: boolean; onDelete: () => void }) {
   return (
     <button
       type="button"
       className="button danger"
       disabled={props.busy}
-      onClick={() => window.confirm(props.question) && props.onDelete()}
+      onClick={props.onDelete}
     >
       {props.label ?? "Delete"}
     </button>

@@ -14,7 +14,7 @@ import airportsdata
 from fastapi import APIRouter, HTTPException
 from pydantic import AfterValidator, Field, NaiveDatetime, StringConstraints, model_validator
 
-from . import airlines, db, live, towns
+from . import airlines, db, live, towns, undo
 from .common import Body, Text, Title, get_or_404, today, utcnow
 from .geo import along, distance_km
 
@@ -279,12 +279,12 @@ def replace_trip(trip_id: int, body: TripIn):
         return _trip_out(get_or_404(conn, "trips", trip_id), today(conn))
 
 
-@router.delete("/trips/{trip_id}", status_code=204)
+@router.delete("/trips/{trip_id}")
 def delete_trip(trip_id: int):
     """Also deletes the trip's flights, drives and places."""
     with db.tx() as conn:
         get_or_404(conn, "trips", trip_id)
-        conn.execute("DELETE FROM trips WHERE id = ?", [trip_id])
+        return undo.remove(conn, "trips", "id = ?", [trip_id])
 
 
 @router.get("/flights")
@@ -310,11 +310,11 @@ def replace_flight(flight_id: int, body: FlightIn):
         return _flight_out(get_or_404(conn, "flights", flight_id))
 
 
-@router.delete("/flights/{flight_id}", status_code=204)
+@router.delete("/flights/{flight_id}")
 def delete_flight(flight_id: int):
     with db.tx() as conn:
         get_or_404(conn, "flights", flight_id)
-        conn.execute("DELETE FROM flights WHERE id = ?", [flight_id])
+        return undo.remove(conn, "flights", "id = ?", [flight_id])
 
 
 @router.get("/flights/{flight_id}/live")
@@ -385,12 +385,12 @@ def replace_drive(drive_id: int, body: DriveIn):
         return _drive_out(get_or_404(conn, "drives", drive_id), today(conn))
 
 
-@router.delete("/drives/{drive_id}", status_code=204)
+@router.delete("/drives/{drive_id}")
 def delete_drive(drive_id: int):
     """The trip it belongs to stays."""
     with db.tx() as conn:
         get_or_404(conn, "drives", drive_id)
-        conn.execute("DELETE FROM drives WHERE id = ?", [drive_id])
+        return undo.remove(conn, "drives", "id = ?", [drive_id])
 
 
 @router.get("/places")
@@ -416,11 +416,11 @@ def replace_place(place_id: int, body: PlaceIn):
         return next(p for p in _places(conn, _trips(conn)) if p["id"] == place_id)
 
 
-@router.delete("/places/{place_id}", status_code=204)
+@router.delete("/places/{place_id}")
 def delete_place(place_id: int):
     with db.tx() as conn:
         get_or_404(conn, "places", place_id)
-        conn.execute("DELETE FROM places WHERE id = ?", [place_id])
+        return undo.remove(conn, "places", "id = ?", [place_id])
 
 
 @router.get("/map")

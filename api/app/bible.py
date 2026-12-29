@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import AfterValidator, Field, model_validator
 
-from . import db
+from . import db, undo
 from .bible_data import BOOKS, NEW_TESTAMENT, OLD_TESTAMENT, chapters, label
 from .common import Body, Text, Title, get_or_404, today, utcnow
 
@@ -203,12 +203,12 @@ def change_plan(plan_id: int, body: PlanChange):
         return _summary(conn, get_or_404(conn, "bible_plans", plan_id))
 
 
-@router.delete("/plans/{plan_id}", status_code=204)
+@router.delete("/plans/{plan_id}")
 def delete_plan(plan_id: int):
     """Deletes the plan and its progress. Notes are kept."""
     with db.tx() as conn:
         get_or_404(conn, "bible_plans", plan_id)
-        conn.execute("DELETE FROM bible_plans WHERE id = ?", [plan_id])
+        return undo.remove(conn, "bible_plans", "id = ?", [plan_id])
 
 
 @router.post("/plans/{plan_id}/mark")
@@ -306,11 +306,11 @@ def replace_note(note_id: int, body: NoteIn):
         return dict(get_or_404(conn, "bible_notes", note_id))
 
 
-@router.delete("/notes/{note_id}", status_code=204)
+@router.delete("/notes/{note_id}")
 def delete_note(note_id: int):
     with db.tx() as conn:
         get_or_404(conn, "bible_notes", note_id)
-        conn.execute("DELETE FROM bible_notes WHERE id = ?", [note_id])
+        return undo.remove(conn, "bible_notes", "id = ?", [note_id])
 
 
 def calendar_items(conn, first: date, last: date) -> list[dict]:

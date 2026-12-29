@@ -30,6 +30,7 @@ def download_backup():
         try:
             source.backup(copy)
             copy.execute("DELETE FROM sessions")
+            copy.execute("DELETE FROM undo")
             copy.executemany("DELETE FROM settings WHERE key = ?", [[k] for k in ("password_check", *oura.PRIVATE)])
             copy.commit()
             copy.execute("VACUUM")

@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import Field, StringConstraints
 
-from . import db
+from . import db, undo
 from .common import Body, Text, Title, get_or_404, save_setting, setting, today
 
 router = APIRouter(prefix="/api", tags=["daily"])
@@ -41,6 +41,10 @@ class DayChange(Body):
     mood: Level | None = None
     energy: Level | None = None
     note: Text = ""
+
+
+class NoteLine(Body):
+    text: Text = Field(min_length=1)
 
 
 class WaterGoal(Body):
@@ -137,6 +141,19 @@ def change_day(day: date, body: DayChange):
         return _summary(conn, day)
 
 
+@router.post("/daily/{day}/note")
+def add_to_note(day: date, body: NoteLine):
+    """Add a paragraph under the day's note, keeping what is there."""
+    with db.tx() as conn:
+        _not_future(conn, day)
+        values = _day(conn, day)
+        values["note"] = f"{values['note']}\n\n{body.text}".strip()
+        if len(values["note"]) > 20_000:
+            raise HTTPException(422, "Today's note is full")
+        conn.execute("INSERT OR REPLACE INTO days VALUES (:day, :water, :mood, :energy, :note)", values)
+        return _summary(conn, day)
+
+
 @router.put("/water-goal", status_code=204)
 def set_water_goal(body: WaterGoal):
     with db.tx() as conn:
@@ -178,12 +195,12 @@ def replace_habit(habit_id: int, body: HabitIn):
         return _habit(get_or_404(conn, "habits", habit_id))
 
 
-@router.delete("/habits/{habit_id}", status_code=204)
+@router.delete("/habits/{habit_id}")
 def delete_habit(habit_id: int):
     """Also deletes its history."""
     with db.tx() as conn:
         get_or_404(conn, "habits", habit_id)
-        conn.execute("DELETE FROM habits WHERE id = ?", [habit_id])
+        return undo.remove(conn, "habits", "id = ?", [habit_id])
 
 
 @router.put("/habits/{habit_id}/days/{day}", status_code=204)
@@ -229,11 +246,11 @@ def finish_todo(todo_id: int, body: Done):
         return dict(get_or_404(conn, "todos", todo_id))
 
 
-@router.delete("/todos/{todo_id}", status_code=204)
+@router.delete("/todos/{todo_id}")
 def delete_todo(todo_id: int):
     with db.tx() as conn:
         get_or_404(conn, "todos", todo_id)
-        conn.execute("DELETE FROM todos WHERE id = ?", [todo_id])
+        return undo.remove(conn, "todos", "id = ?", [todo_id])
 
 
 def calendar_items(conn, first: date, last: date) -> list[dict]:

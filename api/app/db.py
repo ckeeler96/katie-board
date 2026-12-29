@@ -155,6 +155,9 @@ MIGRATIONS = [
         notes TEXT NOT NULL
     );
     """,
+    """
+    CREATE TABLE undo (token TEXT PRIMARY KEY, at REAL NOT NULL, steps TEXT NOT NULL);
+    """,
 ]
 
 

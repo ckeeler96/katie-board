@@ -15,7 +15,7 @@ def test_crud(api):
     created = api.post("/api/events", json=event(color="#aabbcc")).json()
     assert api.get("/api/events/1").json() == created
     assert api.put("/api/events/1", json=event(title="New")).json()["title"] == "New"
-    assert api.delete("/api/events/1").status_code == 204
+    assert api.delete("/api/events/1").status_code == 200
     assert api.get("/api/events/1").status_code == 404
     assert dates(api, "2027-01-01", "2027-01-31") == []
 
@@ -63,7 +63,7 @@ def test_multi_day_event_shows_when_range_starts_midway(api):
 def test_change_and_cancel_one_occurrence(api):
     api.post("/api/events", json=event(recurrence={"freq": "weekly"}))
     url = "/api/events/1/occurrences/"
-    assert api.delete(url + "2027-01-11T09:00:00").status_code == 204
+    assert api.delete(url + "2027-01-11T09:00:00").status_code == 200
     moved = {"title": "Moved", "start": "2027-02-20T15:00", "end": "2027-02-20T16:00"}
     assert api.put(url + "2027-01-18T09:00:00", json=moved).status_code == 204
     assert dates(api, "2027-01-01", "2027-01-31") == ["2027-01-04T09:00:00", "2027-01-25T09:00:00"]

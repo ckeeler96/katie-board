@@ -8,8 +8,10 @@ import { DailyPage } from "./Daily";
 import { HomePage } from "./Home";
 import { MealsPage } from "./Meals";
 import { OuraPage } from "./Oura";
+import { QuickAdd } from "./QuickAdd";
 import { SettingsPage } from "./SettingsPage";
-import { Dialog, ErrorText, Field, Form } from "./ui";
+import { hush } from "./toast";
+import { Dialog, ErrorText, Field, Form, Notice } from "./ui";
 
 const TravelPage = lazy(() => import("./Travel"));
 
@@ -73,6 +75,7 @@ export function App() {
     const change = () => {
       setPage(pageFromHash());
       setMore(false);
+      hush();
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", change);
@@ -88,6 +91,7 @@ export function App() {
     <div className="shell">
       <nav aria-label="Main">
         <p className="brand"><img src="/icon.svg" alt="" width="34" height="34" />{display_name}'s board</p>
+        <QuickAdd today={today} />
         {shown.map(({ id, name, icon: Icon }) => (
           <a key={id} href={`#${id}`} className={underMore.includes(id) ? "extra" : undefined} aria-current={page === id ? "page" : undefined}>
             <Icon size={20} aria-hidden /> <span>{name}</span>
@@ -106,7 +110,7 @@ export function App() {
           </div>
         </Dialog>
       )}
-      <main>
+      <main key={page}>
         {settings.error && <ErrorText error={settings.error} />}
         {page === "home" && <HomePage name={display_name} today={today} />}
         {page === "daily" && <DailyPage today={today} />}
@@ -119,6 +123,7 @@ export function App() {
         )}
         {page === "settings" && <SettingsPage settings={settings.data} />}
       </main>
+      <Notice />
     </div>
   );
 }

@@ -136,7 +136,7 @@ export function CalendarPage({ today }: { today: string }) {
 
 /* ---------- Event editing ---------- */
 
-function blank(day: string): Occurrence {
+export function blank(day: string): Occurrence {
   return {
     title: "", notes: "", location: "", color: COLORS[0], all_day: false,
     start: `${day}T09:00`, end: `${day}T10:00`,
@@ -168,12 +168,13 @@ function EditEvent({ item, onClose }: { item: EventItem; onClose: () => void }) 
 
 type Ends = "never" | "date" | "count";
 
-function EventForm(props: {
+export function EventForm(props: {
   title: string;
   initial: Occurrence;
   series?: EventRecord;
   once?: EventItem;
   onClose: () => void;
+  onSaved?: () => void;
 }) {
   const { initial, series, once } = props;
   const old = series?.recurrence;
@@ -191,7 +192,7 @@ function EventForm(props: {
   const [ends, setEnds] = useState<Ends>(old?.until ? "date" : old?.count ? "count" : "never");
   const [until, setUntil] = useState(old?.until ?? addDays(initial.start, 90));
   const [count, setCount] = useState(old?.count ?? 10);
-  const save = useSave(props.onClose);
+  const save = useSave(() => { props.onSaved?.(); props.onClose(); });
 
   const set = (changes: Partial<typeof form>) => setForm({ ...form, ...changes });
   const weekday = (toDate(startDay).getDay() + 6) % 7; // 0 = Monday, as the server counts
@@ -243,8 +244,6 @@ function EventForm(props: {
             <DeleteButton
               label={once ? "Remove this date" : "Delete"}
               busy={save.isPending}
-              question={once ? `Remove “${once.title}” on ${longDay(once.start)}?`
-                : `Delete “${initial.title}”${old ? " and every repeat" : ""}?`}
               onDelete={() =>
                 save.mutate({
                   method: "DELETE",

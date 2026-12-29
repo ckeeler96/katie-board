@@ -11,7 +11,7 @@ from dateutil import rrule
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import Field, NaiveDatetime, StringConstraints, model_validator
 
-from . import bible, daily, db, travel
+from . import bible, daily, db, travel, undo
 from .common import Body, Text, Title, get_or_404
 
 router = APIRouter(prefix="/api", tags=["calendar"])
@@ -176,24 +176,28 @@ def replace_event(event_id: int, body: EventIn):
         return _out(get_or_404(conn, "events", event_id))
 
 
-@router.delete("/events/{event_id}", status_code=204)
+@router.delete("/events/{event_id}")
 def delete_event(event_id: int):
     with db.tx() as conn:
         get_or_404(conn, "events", event_id)
-        conn.execute("DELETE FROM events WHERE id = ?", [event_id])
+        return undo.remove(conn, "events", "id = ?", [event_id])
 
 
-def _save_exception(event_id: int, occurrence: datetime, override: str | None) -> None:
+def _save_exception(event_id: int, occurrence: datetime, override: str | None) -> dict:
     with db.tx() as conn:
         _, event = _load(get_or_404(conn, "events", event_id))
         if event.recurrence is None:
             raise HTTPException(422, "This event does not repeat; change or delete the event itself")
         if occurrence.tzinfo or not _starts(event, occurrence, occurrence):
             raise HTTPException(404, "The event does not occur at that time")
+        key = {"event_id": event_id, "occurrence": occurrence.isoformat()}
+        before = conn.execute(
+            "SELECT * FROM event_exceptions WHERE event_id = ? AND occurrence = ?", list(key.values())).fetchone()
         conn.execute(
             "INSERT OR REPLACE INTO event_exceptions VALUES (?, ?, ?)",
             [event_id, occurrence.isoformat(), override],
         )
+        return undo.replaced(conn, "event_exceptions", key, before, f"Removed “{event.title}” from that day")
 
 
 @router.put("/events/{event_id}/occurrences/{occurrence}", status_code=204)
@@ -202,7 +206,7 @@ def change_occurrence(event_id: int, occurrence: datetime, body: Occurrence):
     _save_exception(event_id, occurrence, body.model_dump_json())
 
 
-@router.delete("/events/{event_id}/occurrences/{occurrence}", status_code=204)
+@router.delete("/events/{event_id}/occurrences/{occurrence}")
 def cancel_occurrence(event_id: int, occurrence: datetime):
     """Remove one date of a repeating event."""
-    _save_exception(event_id, occurrence, None)
+    return _save_exception(event_id, occurrence, None)

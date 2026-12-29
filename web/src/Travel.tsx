@@ -280,12 +280,12 @@ function Stops(props: { flights: Flight[]; drives: Drive[]; places: Place[]; onE
 
 /* ---------- Forms ---------- */
 
-function TripForm({ trip, today, onClose }: { trip?: Trip; today: string; onClose: () => void }) {
+export function TripForm({ trip, today, onClose, onSaved }: { trip?: Trip; today: string; onClose: () => void; onSaved?: () => void }) {
   const [form, setForm] = useState({
     name: trip?.name ?? "", notes: trip?.notes ?? "",
     start_date: trip?.start_date ?? addDays(today, 30), end_date: trip?.end_date ?? addDays(today, 37),
   });
-  const save = useSave(onClose);
+  const save = useSave(() => { onSaved?.(); onClose(); });
   const path = trip ? `/travel/trips/${trip.id}` : "/travel/trips";
   return (
     <Dialog title={trip ? "Edit trip" : "New trip"} onClose={onClose}>
@@ -293,8 +293,7 @@ function TripForm({ trip, today, onClose }: { trip?: Trip; today: string; onClos
         submit="Save" busy={save.isPending} error={save.error}
         onSubmit={() => save.mutate({ method: trip ? "PUT" : "POST", path, body: form })}
         extra={trip && (
-          <DeleteButton busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })}
-            question={`Delete “${trip.name}” with its flights, drives and places?`} />
+          <DeleteButton busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />
         )}
       >
         <Field label="Name">
@@ -433,7 +432,7 @@ function DriveForm(props: { drive?: Drive; trip?: Trip; trips: Trip[]; today: st
           })
         }
         extra={drive && (
-          <DeleteButton question="Delete this drive? The trip stays." busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />
+          <DeleteButton busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />
         )}
       >
         {!trip && !drive && props.trips.length > 0 && (
@@ -520,7 +519,7 @@ function FlightForm(props: { flight?: Flight; trip?: Trip; day?: string; trips: 
           })
         }
         extra={flight && (
-          <DeleteButton question="Delete this flight?" busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />
+          <DeleteButton busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />
         )}
       >
         <AirportField label="From" value={origin} autoFocus={!flight} onChange={setOrigin} />
@@ -594,7 +593,7 @@ function PlaceForm(props: { place?: Place; trip?: Trip; trips: Trip[]; onClose: 
           })
         }
         extra={place && (
-          <DeleteButton question={`Delete “${place.name}”?`} busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />
+          <DeleteButton busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />
         )}
       >
         {!spot && (

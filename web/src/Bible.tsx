@@ -429,7 +429,6 @@ function EditPlan({ plan, today, onClose }: { plan: Plan; today: string; onClose
       <div className="form-actions">
         <DeleteButton
           label="Delete plan" busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })}
-          question={`Delete “${plan.name}” and its progress? Your notes are kept.`}
         />
         <button className="button" disabled={save.isPending} onClick={() => save.mutate({ method: "PATCH", path, body: { archived: true } })}>
           Put away for now
@@ -499,7 +498,7 @@ function NoteForm({ note, onClose }: { note: Partial<Note>; onClose: () => void 
           })
         }
         extra={note.id && (
-          <DeleteButton question="Delete this note?" busy={save.isPending}
+          <DeleteButton busy={save.isPending}
             onDelete={() => save.mutate({ method: "DELETE", path: `/bible/notes/${note.id}` })} />
         )}
       >
