@@ -1,0 +1,98 @@
+import asyncio
+import sqlite3
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import backup, db
+from app.main import app, lifespan
+
+from .conftest import PASSWORD
+
+
+def test_every_data_route_needs_login(anon):
+    open_paths = {"/api/login", "/api/logout", "/api/health"}
+    checked = 0
+    for path, methods in app.openapi()["paths"].items():
+        for method in methods:
+            if path not in open_paths:
+                url = path.replace("{occurrence}", "2027-01-01T00:00:00")
+                for name in ("event_id", "plan_id", "note_id", "trip_id", "flight_id", "place_id"):
+                    url = url.replace("{%s}" % name, "1")
+                assert anon.request(method, url).status_code == 401, (method, path)
+                checked += 1
+    assert checked > 30
+
+
+def test_wrong_password_and_lockout(anon):
+    for _ in range(10):
+        assert anon.post("/api/login", json={"password": "nope"}).status_code == 401
+    assert anon.post("/api/login", json={"password": PASSWORD}).status_code == 429
+
+
+def test_cookie_flags_and_logout(api):
+    cookie = api.post("/api/login", json={"password": PASSWORD}).headers["set-cookie"]
+    assert "HttpOnly" in cookie and "SameSite=strict" in cookie
+    token = api.cookies["katie_session"]
+    api.post("/api/logout")
+    api.cookies.set("katie_session", token)
+    assert api.get("/api/settings").status_code == 401
+
+
+def test_session_survives_restart_but_not_password_change(api, monkeypatch):
+    with TestClient(app, cookies=dict(api.cookies)) as again:
+        assert again.get("/api/settings").status_code == 200
+    monkeypatch.setenv("APP_PASSWORD", "a new password")
+    with TestClient(app, cookies=dict(api.cookies)) as again:
+        assert again.get("/api/settings").status_code == 401
+
+
+@pytest.mark.parametrize("name,value", [("APP_PASSWORD", "short"), ("TIMEZONE", "Chicago")])
+def test_bad_configuration_stops_startup(env, monkeypatch, name, value):
+    monkeypatch.setenv(name, value)
+
+    async def start():
+        async with lifespan(app):
+            pass
+
+    with pytest.raises(SystemExit, match=name):
+        asyncio.run(start())
+
+
+def test_settings(api, clock):
+    clock("2027-01-02T03:00")  # still January 1 in Chicago
+    assert api.get("/api/settings").json() == {
+        "display_name": None, "timezone": "America/Chicago", "today": "2027-01-01"}
+    changed = api.patch("/api/settings", json={"display_name": "Katie", "timezone": "Europe/Paris"}).json()
+    assert changed == {"display_name": "Katie", "timezone": "Europe/Paris", "today": "2027-01-02"}
+    assert api.patch("/api/settings", json={"timezone": "Mars"}).status_code == 422
+
+
+def test_backup_and_restore(api, tmp_path):
+    api.post("/api/travel/trips", json={"name": "Keep", "start_date": "2027-02-01", "end_date": "2027-02-02"})
+    response = api.get("/api/backup")
+    assert "katie-board-2027-01-01.db" in response.headers["content-disposition"]
+    copy = tmp_path / "copy.db"
+    copy.write_bytes(response.content)
+    conn = sqlite3.connect(copy)
+    assert conn.execute("SELECT count(*) FROM sessions").fetchone()[0] == 0
+    assert conn.execute("SELECT count(*) FROM settings WHERE key = 'password_check'").fetchone()[0] == 0
+    conn.close()
+
+    api.delete("/api/travel/trips/1")
+    for bad in (b"", b"not a database", response.content[:5000]):
+        with pytest.raises(SystemExit):
+            backup.restore(bad)
+    assert api.get("/api/travel/trips").json() == []
+    backup.restore(response.content)
+    with TestClient(app) as again:  # backups hold no logins, so sign in afresh
+        again.post("/api/login", json={"password": PASSWORD})
+        assert [t["name"] for t in again.get("/api/travel/trips").json()] == ["Keep"]
+
+
+def test_newer_data_is_refused(env):
+    conn = db.connect()
+    conn.execute("PRAGMA user_version = 999")
+    conn.close()
+    with pytest.raises(SystemExit):
+        db.migrate()

@@ -1,0 +1,124 @@
+"""SQLite storage. Each entry in MIGRATIONS runs once, in order; never edit a released one."""
+import os
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+
+MIGRATIONS = [
+    """
+    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);
+    CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, expires_at REAL NOT NULL);
+
+    CREATE TABLE events (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL, notes TEXT NOT NULL, location TEXT NOT NULL, color TEXT,
+        all_day INTEGER NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL,
+        recurrence TEXT
+    );
+    CREATE TABLE event_exceptions (
+        event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+        occurrence TEXT NOT NULL,
+        override TEXT,
+        PRIMARY KEY (event_id, occurrence)
+    );
+
+    CREATE TABLE bible_plans (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('year', 'book')),
+        reading_order TEXT,
+        start_date TEXT NOT NULL,
+        end_date TEXT,
+        archived INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE bible_readings (
+        id INTEGER PRIMARY KEY,
+        plan_id INTEGER NOT NULL REFERENCES bible_plans(id) ON DELETE CASCADE,
+        seq INTEGER NOT NULL,
+        day TEXT,
+        book TEXT NOT NULL, chapter INTEGER NOT NULL,
+        read_on TEXT,
+        UNIQUE (plan_id, seq)
+    );
+    CREATE INDEX bible_readings_day ON bible_readings(day);
+    CREATE TABLE bible_notes (
+        id INTEGER PRIMARY KEY,
+        book TEXT NOT NULL, chapter INTEGER,
+        body TEXT NOT NULL,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE trips (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL, notes TEXT NOT NULL,
+        start_date TEXT NOT NULL, end_date TEXT NOT NULL
+    );
+    CREATE TABLE flights (
+        id INTEGER PRIMARY KEY,
+        trip_id INTEGER REFERENCES trips(id) ON DELETE CASCADE,
+        flight_number TEXT, callsign TEXT,
+        origin TEXT NOT NULL, destination TEXT NOT NULL,
+        departs_local TEXT NOT NULL, arrives_local TEXT NOT NULL,
+        notes TEXT NOT NULL
+    );
+    CREATE TABLE places (
+        id INTEGER PRIMARY KEY,
+        trip_id INTEGER REFERENCES trips(id) ON DELETE CASCADE,
+        name TEXT NOT NULL, country TEXT NOT NULL,
+        lat REAL NOT NULL, lon REAL NOT NULL,
+        status TEXT CHECK (status IN ('been', 'planned')),
+        CHECK (trip_id IS NOT NULL OR status IS NOT NULL)
+    );
+    """,
+]
+
+
+def path() -> Path:
+    return Path(os.environ.get("DATA_DIR", "/data")) / "katie-board.db"
+
+
+def connect(file: Path | None = None) -> sqlite3.Connection:
+    conn = sqlite3.connect(file or path(), timeout=10, isolation_level=None, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+@contextmanager
+def tx(write: bool = True):
+    """One transaction: commits on success, rolls back on any error."""
+    conn = connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+        try:
+            yield conn
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+        conn.execute("COMMIT")
+    finally:
+        conn.close()
+
+
+def migrate() -> None:
+    conn = connect()
+    try:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        if version > len(MIGRATIONS):
+            raise SystemExit("This data was saved by a newer version of the app. Update the app first.")
+        for number, sql in enumerate(MIGRATIONS[version:], start=version + 1):
+            conn.executescript(f"BEGIN; {sql}; PRAGMA user_version = {number}; COMMIT;")
+    finally:
+        conn.close()
+
+
+def insert(conn, table: str, values: dict) -> int:
+    marks = ", ".join("?" * len(values))
+    return conn.execute(
+        f"INSERT INTO {table} ({', '.join(values)}) VALUES ({marks})", list(values.values())
+    ).lastrowid
+
+
+def update(conn, table: str, row_id: int, values: dict) -> None:
+    sets = ", ".join(f"{k} = ?" for k in values)
+    conn.execute(f"UPDATE {table} SET {sets} WHERE id = ?", [*values.values(), row_id])
