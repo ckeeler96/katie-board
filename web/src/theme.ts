@@ -1,15 +1,24 @@
 export const themes = [
-  { id: "evergreen", name: "Evergreen", swatch: "#214437" },
-  { id: "berry", name: "Berry", swatch: "#5a1c3c" },
-  { id: "harbor", name: "Harbor", swatch: "#1f3b57" },
+  { id: "peony", name: "Peony", swatch: "#f58fb0" },
+  { id: "lilac", name: "Lilac", swatch: "#b79be6" },
+  { id: "cherry", name: "Cherry", swatch: "#9b1737" },
+  { id: "matcha", name: "Strawberry matcha", swatch: "#a9c48f" },
 ] as const;
 
-const KEY = "theme";
-export const currentTheme = () => localStorage.getItem(KEY) ?? "evergreen";
+const KEY = "look";
+export const currentTheme = () => {
+  const saved = localStorage.getItem(KEY);
+  return themes.some((t) => t.id === saved) ? saved! : "peony";
+};
 
 export function applyTheme(id = currentTheme()) {
-  localStorage.setItem(KEY, id);
   document.documentElement.dataset.theme = id;
-  const swatch = themes.find((t) => t.id === id)?.swatch ?? themes[0].swatch;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", swatch);
+  // The bar around the page on phones matches the sidebar, in light and dark.
+  const side = getComputedStyle(document.documentElement).getPropertyValue("--side").trim();
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", side);
+}
+
+export function chooseTheme(id: string) {
+  localStorage.setItem(KEY, id);
+  applyTheme(id);
 }

@@ -18,19 +18,42 @@ function useNow() {
   return now;
 }
 
-/** The sun crosses the hills from 6 am to 9 pm; the moon is out the rest of the time. */
+const Tulip = ({ x, y, size, tone }: { x: number; y: number; size: number; tone: 1 | 2 | 3 }) => (
+  <g transform={`translate(${x} ${y}) scale(${size})`}>
+    <path className="stem" d="M0 0V-26" />
+    <path className="leaf" d="M0-2C-9-6-11-14-10-20-4-16 0-10 0-2ZM0-4C7-7 9-13 9-18 3-15 0-10 0-4Z" />
+    <path className={`petal tone-${tone}`} d="M-8-38c0 8 3 14 8 14s8-6 8-14c-3 1-4 3-5 4-1-3-2-5-3-6-1 1-2 3-3 6-1-1-2-3-5-4Z" />
+  </g>
+);
+
+const Cloud = ({ x, y, size }: { x: number; y: number; size: number }) => (
+  <path className="cloud" transform={`translate(${x} ${y}) scale(${size})`} d="M4 20a9 9 0 0 1 2-17 14 14 0 0 1 26-1 11 11 0 0 1 17 7 6 6 0 0 1-1 11Z" />
+);
+
+const TULIPS = Array.from({ length: 15 }, (_, i) => ({
+  x: 14 + i * 27 + (i % 3) * 5, y: 153 - (i % 4) * 5, size: 0.95 + ((i * 7) % 5) * 0.12, tone: ((i % 3) + 1) as 1 | 2 | 3,
+}));
+
+/** The sun crosses the tulip field from 6 am to 9 pm; the moon and stars are out the rest of the time. */
 function Sky({ now }: { now: Date }) {
   const hour = now.getHours() + now.getMinutes() / 60;
   const day = (hour - 6) / 15;
   const isDay = day >= 0 && day <= 1;
   const t = isDay ? day : ((hour + 3) % 24) / 9;
-  const x = 40 + t * 320;
-  const y = 118 - Math.sin(t * Math.PI) * 84;
+  const x = 60 + t * 290;
+  const y = 92 - Math.sin(t * Math.PI) * 58;
   return (
     <svg className={isDay ? "sky" : "sky night"} viewBox="0 0 400 150" preserveAspectRatio="xMidYMax slice" aria-hidden>
+      <circle className="glow" cx={x} cy={y} r="30" />
       <circle className="orb" cx={x} cy={y} r="19" />
-      <path className="hill-back" d="M0 112C60 78 118 84 176 104s128 22 224-18v64H0z" />
-      <path className="hill-front" d="M0 128c70-22 132-10 200 2s136 2 200-20v40H0z" />
+      {isDay
+        ? <><Cloud x={120} y={26} size={1} /><Cloud x={300} y={52} size={0.75} /></>
+        : [[110, 30], [170, 52], [235, 18], [290, 60], [345, 28], [380, 62]].map(([cx, cy]) => (
+            <path key={cx} className="star" transform={`translate(${cx} ${cy})`} d="M0-6Q1-1 6 0 1 1 0 6-1 1-6 0-1-1 0-6Z" />
+          ))}
+      <path className="hill-back" d="M0 112C60 82 118 88 176 106s128 20 224-18v64H0z" />
+      <path className="hill-front" d="M0 130c70-20 132-8 200 2s136 0 200-18v38H0z" />
+      {TULIPS.map((tulip) => <Tulip key={tulip.x} {...tulip} />)}
     </svg>
   );
 }
@@ -60,7 +83,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
     <>
       <section className="hero">
         <div>
-          <h1>{greeting}, {name}</h1>
+          <h1>{greeting}, <span className="her-name">{name}</span></h1>
           <p>{longDay(today)}</p>
           <OuraLine day={today} />
         </div>

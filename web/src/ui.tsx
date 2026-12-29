@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef } from "react";
 import { type ApiError, useSave } from "./api";
+import { hearts } from "./hearts";
 import { say, Toast } from "./toast";
 
 /** The message bar. An open dialog shows its own copy, as it covers and blocks the page's. */
@@ -91,7 +92,10 @@ export function Check(props: { checked: boolean; label: string; disabled?: boole
       aria-label={props.label}
       checked={props.checked}
       disabled={props.disabled}
-      onChange={props.onChange}
+      onChange={(e) => {
+        if (e.target.checked && e.target.closest("li")) hearts(e.target);
+        props.onChange();
+      }}
     />
   );
 }

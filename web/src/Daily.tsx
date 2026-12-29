@@ -1,4 +1,4 @@
-import { Droplet, Flame, Pencil, Plus } from "lucide-react";
+import { Annoyed, Droplet, Flame, Frown, Laugh, Meh, Pencil, Plus, Smile } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Day, type Habit, type HabitDay, type Todo, useGet, useSave } from "./api";
 import { addDays, format, longDay, shortDay } from "./dates";
@@ -6,6 +6,7 @@ import { OuraCard } from "./Oura";
 import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form, Stepper } from "./ui";
 
 const MOODS = ["Rough", "Low", "Okay", "Good", "Great"];
+const FACES = [Frown, Annoyed, Meh, Smile, Laugh];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const IDEAS = {
   habit: ["Exercise", "Read", "Go outside", "Make the bed", "Bed on time"],
@@ -247,7 +248,7 @@ function Measures({ data }: { data: Day }) {
         )}
       </div>
       <h2>Mood</h2>
-      <Levels name="Mood" labels={MOODS} value={data.mood} busy={save.isPending} onChange={(mood) => set({ mood })} />
+      <Levels name="Mood" labels={MOODS} icons={FACES} value={data.mood} busy={save.isPending} onChange={(mood) => set({ mood })} />
       <h2>Energy</h2>
       <Levels name="Energy" labels={["1", "2", "3", "4", "5"]} value={data.energy} busy={save.isPending} onChange={(energy) => set({ energy })} />
       <ErrorText error={save.error} />
@@ -269,15 +270,16 @@ function Measures({ data }: { data: Day }) {
   );
 }
 
-function Levels(props: { name: string; labels: string[]; value: number | null; busy: boolean; onChange: (value: number | null) => void }) {
+function Levels(props: { name: string; labels: string[]; icons?: typeof FACES; value: number | null; busy: boolean; onChange: (value: number | null) => void }) {
   return (
     <div className="levels" role="group" aria-label={props.name}>
-      {props.labels.map((label, i) => (
-        <button key={label} aria-pressed={props.value === i + 1} disabled={props.busy}
+      {props.labels.map((label, i) => {
+        const Icon = props.icons?.[i];
+        return <button key={label} aria-pressed={props.value === i + 1} disabled={props.busy}
           onClick={() => props.onChange(props.value === i + 1 ? null : i + 1)}>
-          {label}
-        </button>
-      ))}
+          {Icon && <Icon size={24} aria-hidden />}{label}
+        </button>;
+      })}
     </div>
   );
 }

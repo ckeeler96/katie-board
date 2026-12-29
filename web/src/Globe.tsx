@@ -109,7 +109,11 @@ export function Globe({ map, live, onShow }: { map: TravelMap; live: Live[]; onS
       const xy = visible(p) && projection(p);
       if (!xy) return;
       context.beginPath();
-      context.arc(xy[0], xy[1], radius, 0, 2 * Math.PI);
+      const [x, y, r] = [xy[0], xy[1] + radius * 0.2, radius * 1.7];
+      context.moveTo(x, y + r);
+      context.bezierCurveTo(x - r * 1.7, y - r * 0.1, x - r * 0.8, y - r * 1.4, x, y - r * 0.4);
+      context.bezierCurveTo(x + r * 0.8, y - r * 1.4, x + r * 1.7, y - r * 0.1, x, y + r);
+      context.closePath();
       context.fillStyle = fill;
       context.fill();
       context.lineWidth = 1.5;
@@ -159,7 +163,7 @@ export function Globe({ map, live, onShow }: { map: TravelMap; live: Live[]; onS
 
     /** Names beside the stops, skipping any that would cover another. */
     const labels = (route: Route, size: number) => {
-      context.font = '600 13px "Figtree Variable", sans-serif';
+      context.font = '700 13px "Nunito Variable", sans-serif';
       context.lineWidth = 3.5;
       context.lineJoin = "round";
       context.strokeStyle = color("--globe-sea");

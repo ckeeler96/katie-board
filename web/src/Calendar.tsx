@@ -7,7 +7,7 @@ import { addDays, clock, covers, dayRange, format, longDay, toDate, toDay } from
 import { Check, DeleteButton, Dialog, ErrorText, Field, Form, Stepper } from "./ui";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const COLORS = ["#2f7d5b", "#c2542d", "#8a4a9e", "#2f6db3", "#b3862b", "#b83b63"];
+const COLORS = ["#d63a75", "#8f5cc0", "#c2542d", "#4f7f4a", "#3a78b5", "#a5761c"];
 
 /* ---------- Opening things from any page ---------- */
 
@@ -351,7 +351,7 @@ export function EventForm(props: {
         </Field>
         <fieldset className="colors">
           <legend>Color</legend>
-          {COLORS.map((c, i) => (
+          {(COLORS.includes(initial.color ?? COLORS[0]) ? COLORS : [initial.color!, ...COLORS]).map((c, i) => (
             <input
               key={c} type="radio" name="color" aria-label={`Color ${i + 1}`} style={{ background: c }}
               checked={form.color === c} onChange={() => set({ color: c })}
