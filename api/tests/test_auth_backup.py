@@ -18,7 +18,7 @@ def test_every_data_route_needs_login(anon):
             if path not in open_paths:
                 url = path.replace("{occurrence}", "2027-01-01T00:00:00").replace("{day}", "2027-01-01")
                 for name in ("event_id", "plan_id", "note_id", "trip_id", "flight_id", "place_id",
-                             "item_id", "store_id", "meal_id", "entry_id", "habit_id", "todo_id"):
+                             "item_id", "store_id", "meal_id", "entry_id", "habit_id", "todo_id", "drive_id"):
                     url = url.replace("{%s}" % name, "1")
                 assert anon.request(method, url).status_code == 401, (method, path)
                 checked += 1

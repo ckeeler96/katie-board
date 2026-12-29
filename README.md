@@ -91,7 +91,7 @@ docker compose up -d
   where past days keep the dose taken then; Oura numbers once connected; water, mood and energy; a note
   for each day; and to-dos, which also show on the calendar when they have a due date.
 - **Calendar** – one-time, all-day and repeating events; change or cancel a single date of a series.
-  `GET /api/calendar` also includes trips, flights and Bible readings.
+  `GET /api/calendar` also includes trips, flights, drives and Bible readings.
 - **Bible** – one-year plans (choose which book comes next as you go, Genesis to Revelation, or Old and
   New Testament together) and studies of individual books, paced or not. Progress, streaks, catch-up
   rescheduling and notes. Uses the 66-book Protestant canon. The ESV is copyrighted, so each chapter
@@ -99,8 +99,14 @@ docker compose up -d
 - **Meals** – saved recipes with ingredients and steps, and a week plan that can include guests and
   eating out. One tap adds the week's ingredients to the grocery list, scaled to the number of people.
   There is one grocery list, split by store and section, and it remembers where each thing goes.
-- **Travel** – trips, flights, places, and `GET /api/travel/map` for the globe.
+- **Travel** – trips, flights, road trips, places, and `GET /api/travel/map` for the globe. A road trip is a
+  list of stops in driving order. Lines run straight from stop to stop, and miles are an estimate
+  (straight line plus a fifth) unless you type the real number, because looking up roads would send
+  the route to an outside service.
   `GET /api/travel/flights/{id}/live` gives the plane's position.
+
+**Towns and parks** come from [GeoNames](https://www.geonames.org) (CC BY 4.0), built into the app, so searching
+them never goes online.
 
 **Live tracking** uses [adsb.lol](https://adsb.lol), a free volunteer-run service. When it has no
 signal (common over oceans) the position is estimated from the schedule and labelled `estimated`.

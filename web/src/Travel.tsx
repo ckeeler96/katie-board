@@ -1,8 +1,8 @@
 import { useQueries } from "@tanstack/react-query";
-import { MapPin, Pencil, Plane, Plus } from "lucide-react";
+import { ArrowUp, Car, MapPin, Pencil, Plane, Plus, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import {
-  api, type Airport, ApiError, type Flight, type Live, type Place, type Status, type TravelMap, type Trip, useGet, useSave,
+  api, type Airport, ApiError, type Drive, type Flight, type Live, type Place, type Status, type Town, type TravelMap, type Trip, useGet, useSave,
 } from "./api";
 import { addDays, clock, dayRange, shortDay } from "./dates";
 import { Globe } from "./Globe";
@@ -16,6 +16,7 @@ const miles = (km: number) => Math.round(km * 0.621371).toLocaleString();
 type Editing =
   | { kind: "trip"; trip?: Trip }
   | { kind: "flight"; flight?: Flight; trip?: Trip }
+  | { kind: "drive"; drive?: Drive; trip?: Trip }
   | { kind: "place"; place?: Place; trip?: Trip };
 
 /** Flights close enough to now that the server will look for the plane. */
@@ -45,11 +46,12 @@ export default function TravelPage({ today }: { today: string }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   if (!map.data || !trips.data) return <ErrorText error={map.error ?? trips.error} />;
 
-  const { routes, places, next_trip: next, totals, countries } = map.data;
+  const { routes, drives, places, next_trip: next, totals, countries } = map.data;
   const card = (trip: Trip) => (
     <TripCard
       key={trip.id} trip={trip} onEdit={setEditing}
       flights={routes.filter((f) => f.trip_id === trip.id)} places={places.filter((p) => p.trip_id === trip.id)}
+      drives={drives.filter((d) => d.trip_id === trip.id)}
     />
   );
   const ahead = trips.data.filter((t) => t.status !== "past");
@@ -64,6 +66,7 @@ export default function TravelPage({ today }: { today: string }) {
         <div className="row push wrap">
           <button className="button" onClick={() => setEditing({ kind: "place" })}><MapPin size={17} /> Place</button>
           <button className="button" onClick={() => setEditing({ kind: "flight" })}><Plane size={17} /> Flight</button>
+          <button className="button" onClick={() => setEditing({ kind: "drive" })}><Car size={17} /> Road trip</button>
           <button className="button primary" onClick={() => setEditing({ kind: "trip" })}><Plus size={18} /> Trip</button>
         </div>
       </header>
@@ -80,11 +83,12 @@ export default function TravelPage({ today }: { today: string }) {
           ) : (
             <div>
               <h2>Where to next?</h2>
-              <p>Add a trip and its flights to see them on the globe.</p>
+              <p>Add a flight or a road trip to see it on the globe.</p>
             </div>
           )}
           <dl className="totals">
             <div><dd>{totals.countries_been}</dd><dt>{totals.countries_been === 1 ? "country" : "countries"}</dt></div>
+            {totals.miles_driven > 0 && <div><dd>{totals.miles_driven.toLocaleString()}</dd><dt>miles driven</dt></div>}
             <div><dd>{totals.flights_taken}</dd><dt>{totals.flights_taken === 1 ? "flight" : "flights"}</dt></div>
             <div><dd>{miles(totals.km_flown)}</dd><dt>miles flown</dt></div>
           </dl>
@@ -95,7 +99,7 @@ export default function TravelPage({ today }: { today: string }) {
       {(loose.flights.length > 0 || loose.places.length > 0) && (
         <section className="card">
           <h2>Other flights and places</h2>
-          <Stops {...loose} onEdit={setEditing} />
+          <Stops {...loose} drives={[]} onEdit={setEditing} />
         </section>
       )}
       {past.length > 0 && <h2>Past trips</h2>}
@@ -104,6 +108,9 @@ export default function TravelPage({ today }: { today: string }) {
       {editing?.kind === "trip" && <TripForm trip={editing.trip} today={today} onClose={() => setEditing(null)} />}
       {editing?.kind === "flight" && (
         <FlightForm flight={editing.flight} trip={editing.trip} trips={trips.data} today={today} onClose={() => setEditing(null)} />
+      )}
+      {editing?.kind === "drive" && (
+        <DriveForm drive={editing.drive} trip={editing.trip} trips={trips.data} today={today} onClose={() => setEditing(null)} />
       )}
       {editing?.kind === "place" && (
         <PlaceForm place={editing.place} trip={editing.trip} trips={trips.data} onClose={() => setEditing(null)} />
@@ -154,7 +161,7 @@ function LiveCard({ live, flight }: { live: Live; flight?: Flight }) {
   );
 }
 
-function TripCard(props: { trip: Trip; flights: Flight[]; places: Place[]; onEdit: (e: Editing) => void }) {
+function TripCard(props: { trip: Trip; flights: Flight[]; drives: Drive[]; places: Place[]; onEdit: (e: Editing) => void }) {
   const { trip } = props;
   return (
     <section className="card">
@@ -171,16 +178,17 @@ function TripCard(props: { trip: Trip; flights: Flight[]; places: Place[]; onEdi
         </button>
       </header>
       {trip.notes && <p className="notes-text">{trip.notes}</p>}
-      <Stops flights={props.flights} places={props.places} onEdit={props.onEdit} />
+      <Stops flights={props.flights} drives={props.drives} places={props.places} onEdit={props.onEdit} />
       <div className="row wrap">
         <button className="button small" onClick={() => props.onEdit({ kind: "flight", trip })}><Plus size={15} /> Flight</button>
+        <button className="button small" onClick={() => props.onEdit({ kind: "drive", trip })}><Plus size={15} /> Drive</button>
         <button className="button small" onClick={() => props.onEdit({ kind: "place", trip })}><Plus size={15} /> Place</button>
       </div>
     </section>
   );
 }
 
-function Stops(props: { flights: Flight[]; places: Place[]; onEdit: (e: Editing) => void }) {
+function Stops(props: { flights: Flight[]; drives: Drive[]; places: Place[]; onEdit: (e: Editing) => void }) {
   return (
     <ul className="list">
       {props.flights.map((flight) => (
@@ -194,6 +202,18 @@ function Stops(props: { flights: Flight[]; places: Place[]; onEdit: (e: Editing)
                   `${clock(flight.departs_local)} ${flight.origin.code} – ${clock(flight.arrives_local)} ${flight.destination.code}`,
                 ].filter(Boolean).join(" · ")}
               </small>
+            </span>
+          </button>
+        </li>
+      ))}
+      {props.drives.map((drive) => (
+        <li key={`d${drive.id}`}>
+          <button className="item" onClick={() => props.onEdit({ kind: "drive", drive })}>
+            <i className="dot drive"><Car size={13} aria-hidden /></i>
+            <span>
+              <strong>{drive.stops.map((s) => s.name).join(" → ")}</strong>
+              <small>{dayRange(drive.first_day, drive.last_day)} · {drive.miles ? "" : "about "}{drive.about_miles.toLocaleString()} miles</small>
+              {drive.notes && <small>{drive.notes}</small>}
             </span>
           </button>
         </li>
@@ -229,7 +249,7 @@ function TripForm({ trip, today, onClose }: { trip?: Trip; today: string; onClos
         onSubmit={() => save.mutate({ method: trip ? "PUT" : "POST", path, body: form })}
         extra={trip && (
           <DeleteButton busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })}
-            question={`Delete “${trip.name}” with its flights and places?`} />
+            question={`Delete “${trip.name}” with its flights, drives and places?`} />
         )}
       >
         <Field label="Name">
@@ -266,14 +286,49 @@ function TripSelect(props: { trips: Trip[]; value: number | null; onChange: (id:
   );
 }
 
-function AirportField(props: { label: string; value: Airport | null; autoFocus?: boolean; onChange: (a: Airport | null) => void }) {
+/** Type to search, then pick from the matches. */
+function SearchField<T>(props: {
+  label: string; path: string; placeholder: string; none: string; required?: boolean; autoFocus?: boolean;
+  row: (found: T) => ReactNode; onPick: (found: T) => void;
+}) {
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   useEffect(() => {
     const timer = setTimeout(() => setQuery(text.trim()), 200);
     return () => clearTimeout(timer);
   }, [text]);
-  const results = useGet<Airport[]>(`/travel/airports?q=${encodeURIComponent(query)}`, { enabled: query.length >= 2 });
+  const results = useGet<T[]>(`${props.path}?q=${encodeURIComponent(query)}`, { enabled: query.length >= 2 });
+  const pick = (found: T) => {
+    props.onPick(found);
+    setText("");
+    setQuery("");
+  };
+  return (
+    <div className="airport">
+      <Field label={props.label}>
+        <input
+          required={props.required} autoFocus={props.autoFocus} autoComplete="off" maxLength={60} placeholder={props.placeholder}
+          value={text} onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter picks the top match instead of sending the form.
+            if (e.key !== "Enter" || !text) return;
+            e.preventDefault();
+            if (query === text.trim() && results.data?.length) pick(results.data[0]);
+          }}
+        />
+      </Field>
+      <ErrorText error={results.error} />
+      {query.length >= 2 && results.data && (
+        <ul className="results">
+          {results.data.map((found, i) => <li key={i}><button type="button" onClick={() => pick(found)}>{props.row(found)}</button></li>)}
+          {!results.data.length && <li className="muted">{props.none}</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function AirportField(props: { label: string; value: Airport | null; autoFocus?: boolean; onChange: (a: Airport | null) => void }) {
   if (props.value)
     return (
       <div className="field">
@@ -284,26 +339,112 @@ function AirportField(props: { label: string; value: Airport | null; autoFocus?:
       </div>
     );
   return (
-    <div className="airport">
-      <Field label={props.label}>
-        <input
-          required autoFocus={props.autoFocus} autoComplete="off" placeholder="City or airport code"
-          value={text} onChange={(e) => setText(e.target.value)}
-        />
-      </Field>
-      {query.length >= 2 && results.data && (
-        <ul className="results">
-          {results.data.map((a) => (
-            <li key={a.code}>
-              <button type="button" onClick={() => { props.onChange(a); setText(""); }}>
-                <b>{a.code}</b> {a.city}<small>{a.name}, {countryName(a.country)}</small>
-              </button>
-            </li>
-          ))}
-          {!results.data.length && <li className="muted">No airport found. Try a nearby city.</li>}
-        </ul>
-      )}
-    </div>
+    <SearchField<Airport>
+      label={props.label} path="/travel/airports" placeholder="City or airport code" required autoFocus={props.autoFocus}
+      none="No airport found. Try a nearby city." onPick={props.onChange}
+      row={(a) => <><b>{a.code}</b> {a.city}<small>{a.name}, {countryName(a.country)}</small></>}
+    />
+  );
+}
+
+const townArea = (t: Town) => [t.region, t.country !== "US" && countryName(t.country)].filter(Boolean).join(", ");
+
+function TownField(props: { label: string; autoFocus?: boolean; onPick: (town: Town) => void }) {
+  return (
+    <SearchField<Town>
+      label={props.label} path="/travel/towns" placeholder="Town or national park, such as Asheville, NC" autoFocus={props.autoFocus}
+      none="Not found. Try the nearest town; you can rename it after." onPick={props.onPick}
+      row={(t) => <><b>{t.name}</b><small>{townArea(t)}</small></>}
+    />
+  );
+}
+
+function DriveForm(props: { drive?: Drive; trip?: Trip; trips: Trip[]; today: string; onClose: () => void }) {
+  const { drive, trip } = props;
+  const [stops, setStops] = useState<Town[]>(drive?.stops ?? []);
+  const [tripId, setTripId] = useState(drive?.trip_id ?? trip?.id ?? null);
+  const [form, setForm] = useState({
+    new_trip: "", miles: drive?.miles?.toString() ?? "", notes: drive?.notes ?? "",
+    first_day: drive?.first_day ?? trip?.start_date ?? props.today,
+    last_day: drive?.last_day ?? trip?.end_date ?? props.today,
+  });
+  const save = useSave(props.onClose);
+  const path = drive ? `/travel/drives/${drive.id}` : "/travel/drives";
+  const [start, end] = [stops[0], stops[stops.length - 1]];
+  const roundTrip = stops.length > 1 && (start.lat !== end.lat || start.lon !== end.lon);
+  const moveUp = (i: number) => setStops(stops.map((s, n) => (n === i - 1 ? stops[i] : n === i ? stops[i - 1] : s)));
+  return (
+    <Dialog title={drive ? "Edit drive" : trip ? "New drive" : "New road trip"} onClose={props.onClose}>
+      <Form
+        submit="Save" busy={save.isPending || stops.length < 2} error={save.error}
+        onSubmit={() =>
+          save.mutate({
+            method: drive ? "PUT" : "POST", path,
+            body: {
+              first_day: form.first_day, last_day: form.last_day, notes: form.notes, stops,
+              miles: form.miles ? Number(form.miles) : null,
+              ...(tripId === null ? { new_trip: form.new_trip } : { trip_id: tripId }),
+            },
+          })
+        }
+        extra={drive && (
+          <DeleteButton question="Delete this drive? The trip stays." busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />
+        )}
+      >
+        {!trip && !drive && props.trips.length > 0 && (
+          <Field label="Part of trip">
+            <select value={tripId ?? ""} onChange={(e) => setTripId(e.target.value ? Number(e.target.value) : null)}>
+              <option value="">A new trip</option>
+              {props.trips.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </Field>
+        )}
+        {tripId === null && (
+          <Field label="Name">
+            <input required autoFocus maxLength={200} placeholder="Smoky Mountains" value={form.new_trip} onChange={(e) => setForm({ ...form, new_trip: e.target.value })} />
+          </Field>
+        )}
+        {stops.length > 0 && (
+          <ol className="stops" aria-label="Stops">
+            {stops.map((s, i) => (
+              <li key={i}>
+                <b>{i + 1}</b>
+                <span>{s.name} <small>{townArea(s)}</small></span>
+                {i > 0 && <button type="button" className="icon-button" aria-label={`Move ${s.name} up`} onClick={() => moveUp(i)}><ArrowUp size={16} /></button>}
+                <button type="button" className="icon-button" aria-label={`Remove ${s.name}`} onClick={() => setStops(stops.filter((_, n) => n !== i))}><X size={16} /></button>
+              </li>
+            ))}
+          </ol>
+        )}
+        {stops.length < 40 && (
+          <TownField
+            label={["Starting from", "First stop"][stops.length] ?? "Next stop"} autoFocus={tripId !== null && !drive}
+            onPick={(town) => setStops([...stops, town])}
+          />
+        )}
+        {roundTrip && stops.length < 40 && (
+          <div><button type="button" className="button small" onClick={() => setStops([...stops, start])}>Drive back to {start.name}</button></div>
+        )}
+        <div className="pair">
+          <Field label="First day">
+            <input
+              type="date" required value={form.first_day}
+              onChange={(e) => {
+                const first = e.target.value;
+                setForm({ ...form, first_day: first, last_day: form.last_day < first ? first : form.last_day });
+              }}
+            />
+          </Field>
+          <Field label="Last day">
+            <input type="date" required min={form.first_day} value={form.last_day} onChange={(e) => setForm({ ...form, last_day: e.target.value })} />
+          </Field>
+        </div>
+        <Field label="Miles (optional)" hint="Left blank, the board estimates it.">
+          <input type="number" min={1} max={100000} step={1} value={form.miles} onChange={(e) => setForm({ ...form, miles: e.target.value })} />
+        </Field>
+        <Field label="Notes"><input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
+      </Form>
+    </Dialog>
   );
 }
 
@@ -379,10 +520,9 @@ function PlaceForm(props: { place?: Place; trip?: Trip; trips: Trip[]; onClose: 
   const [status, setStatus] = useState<Status>(place?.status ?? "been");
   const save = useSave(props.onClose);
   const path = place ? `/travel/places/${place.id}` : "/travel/places";
-  const choose = (a: Airport | null) => {
-    if (!a) return;
-    setSpot({ country: a.country, lat: a.lat, lon: a.lon });
-    if (!name) setName(a.city);
+  const choose = (t: Town) => {
+    setSpot({ country: t.country, lat: t.lat, lon: t.lon });
+    if (!name) setName(t.name);
   };
   const body: ReactNode = spot && (
     <>
@@ -414,7 +554,7 @@ function PlaceForm(props: { place?: Place; trip?: Trip; trips: Trip[]; onClose: 
       >
         {!spot && (
           <>
-            <AirportField label="Nearest city with an airport" value={null} autoFocus onChange={choose} />
+            <TownField label="Town" autoFocus onPick={choose} />
             <p className="muted">This sets the pin. You can name the place anything on the next step.</p>
           </>
         )}

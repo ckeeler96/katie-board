@@ -102,7 +102,7 @@ def test_places_and_map(api, clock):
     m = api.get("/api/travel/map").json()
     assert m["countries"] == {"SX": "planned", "FR": "been", "US": "planned"}
     assert m["next_trip"]["name"] == "Beach"
-    assert m["totals"] == {"flights_taken": 0, "km_flown": 0, "countries_been": 1}
+    assert m["totals"] == {"flights_taken": 0, "km_flown": 0, "miles_driven": 0, "countries_been": 1}
     clock("2027-03-01T00:00")
     m = api.get("/api/travel/map").json()
     assert m["next_trip"] is None
@@ -191,3 +191,70 @@ def test_live_can_be_turned_off(api, clock, monkeypatch):
     api.post("/api/travel/flights", json=FLIGHT)
     clock("2027-01-28T16:30")
     assert track(api)["tracking"] == "estimated"
+
+
+CHICAGO = {"name": "Chicago", "region": "Illinois", "country": "US", "lat": 41.85, "lon": -87.65}
+NASHVILLE = {"name": "Nashville", "region": "Tennessee", "country": "US", "lat": 36.1659, "lon": -86.7844}
+SMOKIES = {"name": "Great Smoky Mountains National Park", "country": "US", "lat": 35.6, "lon": -83.5}
+DRIVE = {"first_day": "2027-01-10", "last_day": "2027-01-14", "stops": [CHICAGO, NASHVILLE, SMOKIES]}
+
+
+@pytest.mark.parametrize("text, name, region", [
+    ("Springfield, MO", "Springfield", "Missouri"), ("springfield missouri", "Springfield", "Missouri"),
+    ("st louis", "St. Louis", "Missouri"), ("New York", "New York City", "New York"),
+    ("zion", "Zion National Park", "Utah"), ("zion, il", "Zion", "Illinois"),
+    ("yellowstone", "Yellowstone National Park", "Wyoming"), ("gatlinburg", "Gatlinburg", "Tennessee"),
+    ("Winston-Salem nc", "Winston-Salem", "North Carolina"), ("montreal", "Montréal", "Quebec"),
+])
+def test_town_search(api, text, name, region):
+    top = api.get("/api/travel/towns", params={"q": text}).json()[0]
+    assert (top["name"], top["region"]) == (name, region)
+
+
+def test_town_search_without_a_match(api):
+    assert api.get("/api/travel/towns", params={"q": "qqzzx"}).json() == []
+    assert api.get("/api/travel/towns", params={"q": ",,"}).json() == []
+
+
+def test_road_trip_makes_its_own_trip(api, clock):
+    drive = api.post("/api/travel/drives", json=DRIVE | {"new_trip": "Smokies"}).json()
+    assert (drive["trip_id"], drive["status"], drive["miles"]) == (1, "planned", None)
+    assert drive["about_miles"] == pytest.approx(700, abs=60)  # about 690 by road
+    trip = api.get("/api/travel/trips/1").json()
+    assert (trip["name"], trip["start_date"], trip["end_date"]) == ("Smokies", "2027-01-10", "2027-01-14")
+    assert [s["name"] for s in trip["drives"][0]["stops"]] == ["Chicago", "Nashville", SMOKIES["name"]]
+    m = api.get("/api/travel/map").json()
+    assert (m["next_trip"]["name"], m["countries"], m["totals"]["miles_driven"]) == ("Smokies", {"US": "planned"}, 0)
+    clock("2027-01-14T18:00")
+    assert api.get("/api/travel/map").json()["drives"][0]["status"] == "planned"  # still on the road
+    clock("2027-01-16T18:00")
+    api.put("/api/travel/drives/1", json=DRIVE | {"trip_id": 1, "miles": 712})
+    m = api.get("/api/travel/map").json()
+    assert (m["countries"], m["totals"]["miles_driven"], m["totals"]["flights_taken"]) == ({"US": "been"}, 712, 0)
+    api.delete("/api/travel/trips/1")
+    assert api.get("/api/travel/map").json()["drives"] == []
+
+
+def test_drive_inside_a_longer_trip(api):
+    api.post("/api/travel/trips", json=TRIP | {"start_date": "2027-01-08"})
+    window = {"from": "2027-01-10", "to": "2027-01-10"}
+    api.post("/api/travel/drives", json=DRIVE | {"trip_id": 1})
+    assert [i["title"] for i in api.get("/api/calendar", params=window).json()] == [
+        "Beach", "Drive: Chicago → Great Smoky Mountains National Park"]
+    api.delete("/api/travel/drives/1")
+    api.post("/api/travel/drives", json=DRIVE | {"new_trip": "Smokies"})
+    assert [i["type"] for i in api.get("/api/calendar", params=window).json()] == ["trip", "trip"]  # not listed twice
+
+
+@pytest.mark.parametrize("bad", [
+    {}, {"new_trip": "A", "trip_id": 1}, {"new_trip": "A", "stops": [CHICAGO]},
+    {"new_trip": "A", "stops": [CHICAGO, CHICAGO]}, {"new_trip": "A", "last_day": "2027-01-09"},
+    {"new_trip": "A", "miles": 0}, {"new_trip": " "},
+])
+def test_rejects_bad_drives(api, bad):
+    assert api.post("/api/travel/drives", json=DRIVE | bad).status_code == 422
+    assert api.get("/api/travel/trips").json() == []
+
+
+def test_drive_for_a_missing_trip(api):
+    assert api.post("/api/travel/drives", json=DRIVE | {"trip_id": 9}).status_code == 404

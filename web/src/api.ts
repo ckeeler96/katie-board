@@ -22,9 +22,10 @@ export type EventRecord = Occurrence & { id: number; recurrence: Recurrence | nu
 type ItemBase = { id: number; title: string; start: string; end: string; all_day: boolean };
 export type EventItem = Occurrence & { type: "event"; id: number; occurrence: string; repeats: boolean };
 export type FlightItem = ItemBase & { type: "flight"; trip_id: number | null };
+export type DriveItem = ItemBase & { type: "drive"; trip_id: number };
 export type ReadingItem = ItemBase & { type: "reading"; plan: string; done: boolean };
 export type TodoItem = ItemBase & { type: "todo"; done: boolean };
-export type CalendarItem = EventItem | FlightItem | ReadingItem | TodoItem | (ItemBase & { type: "trip" });
+export type CalendarItem = EventItem | FlightItem | DriveItem | ReadingItem | TodoItem | (ItemBase & { type: "trip" });
 
 export type Reading = { id: number; day: string | null; book: string; chapter: number; read_on: string | null };
 export type Plan = {
@@ -66,9 +67,14 @@ export type Flight = {
 export type Place = {
   id: number; trip_id: number | null; name: string; country: string; lat: number; lon: number; status: Status;
 };
+export type Town = { name: string; region: string; country: string; lat: number; lon: number };
+export type Drive = {
+  id: number; trip_id: number; first_day: string; last_day: string; stops: Town[]; miles: number | null;
+  about_miles: number; notes: string; status: Status;
+};
 export type TravelMap = {
-  routes: Flight[]; places: Place[]; countries: Record<string, Status>; next_trip: Trip | null;
-  totals: { flights_taken: number; km_flown: number; countries_been: number };
+  routes: Flight[]; drives: Drive[]; places: Place[]; countries: Record<string, Status>; next_trip: Trip | null;
+  totals: { flights_taken: number; km_flown: number; miles_driven: number; countries_been: number };
 };
 export type Live = {
   flight_id: number; phase: "scheduled" | "en_route" | "landed"; tracking: "live" | "estimated" | "none";

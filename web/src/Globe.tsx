@@ -1,22 +1,59 @@
-import { geoDistance, geoGraticule10, geoInterpolate, geoOrthographic, geoPath } from "d3-geo";
+import { geoCentroid, geoDistance, geoGraticule10, geoInterpolate, geoOrthographic, geoPath } from "d3-geo";
 import isoCountries from "i18n-iso-countries";
 import { Pause, Play } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { feature } from "topojson-client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { feature, mesh } from "topojson-client";
+import states from "us-atlas/states-10m.json";
 import atlas from "world-atlas/countries-50m.json";
-import type { Flight, Live, TravelMap } from "./api";
+import type { Live, Status, TravelMap } from "./api";
 import { format } from "./dates";
 
 type Point = [number, number]; // longitude, latitude
+type Route = { key: string; flight?: number; points: Point[]; names: string[]; day: string; status: Status; title: string };
 
 const world = (feature(atlas, atlas.objects.countries) as GeoJSON.FeatureCollection).features
   // A country without a number in the map data (such as Kosovo) is drawn but can't be coloured.
   .map((shape) => ({ shape, code: shape.id ? isoCountries.numericToAlpha2(String(shape.id)) : undefined }));
 const graticule = geoGraticule10();
+const stateLines = mesh(states, states.objects.states, (a, b) => a !== b);
 const HOME: Point = [-90, 32];
 const FLIGHT_MS = 7000;
+const MAX_ZOOM = 9;
 
 const at = (p: { lat: number; lon: number }): Point => [p.lon, p.lat];
+
+/** Every flight and drive, as one kind of line to follow. */
+const routesOf = (map: TravelMap): Route[] => [
+  ...map.routes.map((f) => ({
+    key: `f${f.id}`, flight: f.id, points: [at(f.origin), at(f.destination)], names: [], day: f.departs_local,
+    status: f.status, title: `${f.origin.city} to ${f.destination.city}`,
+  })),
+  ...map.drives.map((d) => ({
+    key: `d${d.id}`, points: d.stops.map(at), names: d.stops.map((s) => s.name), day: d.first_day,
+    status: d.status, title: d.stops.map((s) => s.name).join(" to "),
+  })),
+].sort((a, b) => a.day.localeCompare(b.day));
+
+/** The point a given fraction of the way along the whole line. */
+function along(points: Point[], fraction: number): Point {
+  const lengths = points.slice(1).map((p, i) => geoDistance(points[i], p));
+  let left = lengths.reduce((a, b) => a + b, 0) * Math.min(Math.max(fraction, 0), 1);
+  for (let i = 0; i < lengths.length; i++) {
+    if (left <= lengths[i] || i === lengths.length - 1)
+      return geoInterpolate(points[i], points[i + 1])(lengths[i] ? Math.min(left / lengths[i], 1) : 0);
+    left -= lengths[i];
+  }
+  return points[0];
+}
+
+/** Where to look: flights from afar, drives close up so the whole route fits. */
+function viewOf(route: Route): { center: Point; zoom: number } {
+  if (route.flight) return { center: along(route.points, 0.5), zoom: 1 };
+  const center = geoCentroid({ type: "MultiPoint", coordinates: route.points }) as Point;
+  const reach = Math.max(...route.points.map((p) => geoDistance(center, p)));
+  const zoom = reach < Math.PI / 2 ? 0.72 / Math.max(Math.sin(reach), 0.001) : 1;
+  return { center, zoom: Math.min(Math.max(zoom, 1), MAX_ZOOM) };
+}
 
 export function Globe({ map, live }: { map: TravelMap; live: Live[] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -24,14 +61,15 @@ export function Globe({ map, live }: { map: TravelMap; live: Live[] }) {
   const [index, setIndex] = useState(0);
 
   const flying = live.filter((l) => l.position && l.phase === "en_route");
-  const planned = map.routes.filter((r) => r.status === "planned");
-  const tour = planned.length ? planned : map.routes;
-  const airborne = map.routes.find((r) => r.id === flying[0]?.flight_id);
-  const current: Flight | undefined = airborne ?? tour[index % (tour.length || 1)];
+  const routes = useMemo(() => routesOf(map), [map]);
+  const planned = routes.filter((r) => r.status === "planned");
+  const tour = planned.length ? planned : routes;
+  const airborne = flying.length ? routes.find((r) => r.flight === flying[0].flight_id) : undefined;
+  const current: Route | undefined = airborne ?? tour[index % (tour.length || 1)];
 
   // The drawing loop reads the latest values from here, so it never has to restart.
-  const scene = useRef({ map, flying, current, paused, airborne: !!airborne, touring: tour.length > 1 });
-  scene.current = { map, flying, current, paused, airborne: !!airborne, touring: tour.length > 1 };
+  const scene = useRef({ map, routes, flying, current, paused, airborne: !!airborne, touring: tour.length > 1 });
+  scene.current = { map, routes, flying, current, paused, airborne: !!airborne, touring: tour.length > 1 };
 
   useEffect(() => {
     const element = canvas.current!;
@@ -39,8 +77,9 @@ export function Globe({ map, live }: { map: TravelMap; live: Live[] }) {
     const projection = geoOrthographic().clipAngle(90);
     const path = geoPath(projection, context);
     let center: Point | null = null;
+    let zoom = 1;
     let progress = 0.5;
-    let shownFlight: number | undefined;
+    let shown: string | undefined;
     let last = performance.now();
     let frame = 0;
     let dragging: { x: number; y: number } | null = null;
@@ -91,8 +130,48 @@ export function Globe({ map, live }: { map: TravelMap; live: Live[] }) {
       context.restore();
     };
 
+    const car = (here: Point, ahead: Point) => {
+      const [a, b] = [projection(here), projection(ahead)];
+      if (!a || !b) return;
+      context.save();
+      context.translate(a[0], a[1]);
+      if (a[0] !== b[0] || a[1] !== b[1]) context.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]));
+      context.fillStyle = "#fff";
+      context.strokeStyle = color("--globe-sea");
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.roundRect(-11, -6, 22, 12, 4);
+      context.fill();
+      context.stroke();
+      context.fillStyle = color("--globe-sea");
+      context.fillRect(2, -4, 3, 8); // windshield
+      context.fillRect(-8, -4, 2, 8);
+      context.restore();
+    };
+
+    /** Names beside the stops, skipping any that would cover another. */
+    const labels = (route: Route, size: number) => {
+      context.font = '600 13px "Figtree Variable", sans-serif';
+      context.lineWidth = 3.5;
+      context.lineJoin = "round";
+      context.strokeStyle = color("--globe-sea");
+      context.fillStyle = "#fff";
+      const used: number[][] = [];
+      route.points.forEach((p, i) => {
+        const xy = visible(p) && projection(p);
+        if (!xy) return;
+        const width = context.measureText(route.names[i]).width;
+        const left = xy[0] + 10 + width > size - 20 ? xy[0] - 10 - width : xy[0] + 10;
+        const box = [left, xy[1] - 9, left + width, xy[1] + 9];
+        if (used.some((u) => box[0] < u[2] && box[2] > u[0] && box[1] < u[3] && box[3] > u[1])) return;
+        used.push(box);
+        context.strokeText(route.names[i], left, xy[1] + 4.5);
+        context.fillText(route.names[i], left, xy[1] + 4.5);
+      });
+    };
+
     const draw = () => {
-      const { map, flying, current } = scene.current;
+      const { map, routes, flying, current } = scene.current;
       const size = element.clientWidth;
       const ratio = window.devicePixelRatio || 1;
       if (element.width !== Math.round(size * ratio)) {
@@ -100,8 +179,13 @@ export function Globe({ map, live }: { map: TravelMap; live: Live[] }) {
       }
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       context.clearRect(0, 0, size, size);
-      projection.translate([size / 2, size / 2]).scale(size / 2 - 6).rotate([-center![0], -center![1]]);
+      projection.translate([size / 2, size / 2]).scale((size / 2 - 6) * zoom).rotate([-center![0], -center![1]]);
 
+      // Zoomed in, the view stays inside the same circle.
+      context.save();
+      context.beginPath();
+      context.arc(size / 2, size / 2, size / 2 - 5, 0, 2 * Math.PI);
+      context.clip();
       context.beginPath();
       path({ type: "Sphere" });
       context.fillStyle = color("--globe-sea");
@@ -121,27 +205,41 @@ export function Globe({ map, live }: { map: TravelMap; live: Live[] }) {
         context.lineWidth = 0.5;
         context.stroke();
       }
-      for (const route of map.routes) {
-        line([at(route.origin), at(route.destination)]);
+      if (zoom > 1.5) {
+        context.beginPath();
+        path(stateLines);
+        context.strokeStyle = color("--globe-sea");
+        context.globalAlpha = Math.min(1, zoom - 1.5) * 0.6;
+        context.lineWidth = 0.8;
+        context.stroke();
+        context.globalAlpha = 1;
+      }
+      for (const route of routes) {
+        line(route.points);
         context.strokeStyle = "#fff";
-        context.globalAlpha = route.id === current?.id ? 1 : 0.4;
-        context.lineWidth = route.id === current?.id ? 2.5 : 1.25;
+        context.globalAlpha = route.key === current?.key ? 1 : 0.4;
+        context.lineWidth = route.key === current?.key ? 2.5 : 1.25;
         context.stroke();
         context.globalAlpha = 1;
       }
       for (const place of map.places) pin(at(place), "#fff", 4);
-      for (const route of map.routes) for (const end of [route.origin, route.destination]) pin(at(end), "#fff", 3.5);
+      for (const route of routes) for (const point of route.points) pin(point, "#fff", 3.5);
 
       if (flying.length) {
         for (const l of flying) {
-          const route = map.routes.find((r) => r.id === l.flight_id);
-          if (route) plane(at(l.position!), at(route.destination));
+          const route = routes.find((r) => r.flight === l.flight_id);
+          if (route) plane(at(l.position!), route.points[1]);
         }
       } else if (current) {
-        const between = geoInterpolate(at(current.origin), at(current.destination));
         const p = Math.min(progress, 0.985);
-        plane(between(p), between(p + 0.015));
+        const [here, ahead] = [along(current.points, p), along(current.points, p + 0.015)];
+        if (current.flight) plane(here, ahead);
+        else {
+          if (zoom > 1.5) labels(current, size);
+          car(here, ahead);
+        }
       }
+      context.restore();
     };
 
     const tick = (now: number) => {
@@ -149,19 +247,24 @@ export function Globe({ map, live }: { map: TravelMap; live: Live[] }) {
       const step = Math.min(now - last, 100);
       last = now;
       const s = scene.current;
-      if (s.current?.id !== shownFlight) {
-        shownFlight = s.current?.id;
+      if (s.current?.key !== shown) {
+        shown = s.current?.key;
         progress = s.paused ? 0.5 : 0;
         heldUntil = 0;
       }
-      const target: Point = s.flying[0]?.position
-        ? at(s.flying[0].position)
-        : s.current ? geoInterpolate(at(s.current.origin), at(s.current.destination))(0.5) : HOME;
-      if (!center) center = [target[0], target[1]];
+      const view = s.flying[0]?.position
+        ? { center: at(s.flying[0].position), zoom: 1 }
+        : s.current ? viewOf(s.current) : { center: HOME, zoom: 1 };
+      const target = view.center;
+      if (!center) {
+        center = [target[0], target[1]];
+        zoom = view.zoom;
+      }
       if (!dragging && now > heldUntil) {
         const ease = s.paused ? 1 : 1 - Math.exp(-step / 500);
         const turn = ((target[0] - center[0] + 540) % 360) - 180;
         center = [center[0] + turn * ease, center[1] + (target[1] - center[1]) * ease];
+        zoom += (view.zoom - zoom) * ease;
       }
       if (!s.paused && !s.airborne && s.current) {
         progress += step / FLIGHT_MS;
@@ -171,7 +274,7 @@ export function Globe({ map, live }: { map: TravelMap; live: Live[] }) {
         }
       }
       // Nothing moved: save the battery.
-      const state = [center.map((c) => c.toFixed(3)), progress.toFixed(4), element.clientWidth, devicePixelRatio,
+      const state = [center.map((c) => c.toFixed(3)), zoom.toFixed(3), progress.toFixed(4), element.clientWidth, devicePixelRatio,
         document.documentElement.dataset.theme].join();
       if (state !== drawn || s.map !== drawnMap || s.flying.length) {
         draw();
@@ -186,7 +289,7 @@ export function Globe({ map, live }: { map: TravelMap; live: Live[] }) {
     };
     const move = (e: PointerEvent) => {
       if (!dragging || !center) return;
-      const perPixel = 115 / element.clientWidth;
+      const perPixel = 115 / element.clientWidth / zoom;
       center = [
         center[0] - (e.clientX - dragging.x) * perPixel,
         Math.max(-85, Math.min(85, center[1] + (e.clientY - dragging.y) * perPixel)),
@@ -213,10 +316,10 @@ export function Globe({ map, live }: { map: TravelMap; live: Live[] }) {
   }, []);
 
   const caption = airborne
-    ? `Now flying to ${airborne.destination.city}`
+    ? `Now flying to ${map.routes.find((f) => f.id === airborne.flight)?.destination.city}`
     : current
-      ? `${current.origin.city} to ${current.destination.city}, ${format(current.departs_local, { month: "short", day: "numeric", year: "numeric" })}`
-      : "Your flights will appear here";
+      ? `${current.title}, ${format(current.day, { month: "short", day: "numeric", year: "numeric" })}`
+      : "Your flights and road trips will appear here";
   return (
     <figure className="globe">
       <canvas ref={canvas} role="img" aria-label={`Globe. ${caption}. ${map.totals.countries_been} countries visited.`} />

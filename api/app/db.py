@@ -145,6 +145,16 @@ MIGRATIONS = [
     ALTER TABLE habit_log ADD COLUMN times INTEGER NOT NULL DEFAULT 1;
     ALTER TABLE habit_log ADD COLUMN dose TEXT NOT NULL DEFAULT '';
     """,
+    """
+    CREATE TABLE drives (
+        id INTEGER PRIMARY KEY,
+        trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        first_day TEXT NOT NULL, last_day TEXT NOT NULL,
+        stops TEXT NOT NULL,
+        miles INTEGER,
+        notes TEXT NOT NULL
+    );
+    """,
 ]
 
 

@@ -1,8 +1,9 @@
-"""Trips, flights, places and the flight map.
+"""Trips, flights, drives, places and the map.
 
 Flight times are local to each airport, as printed on a ticket. "Been" and
 "planned" come from the dates; only places outside a trip carry their own status.
 """
+import json
 import re
 from datetime import date, datetime, timedelta
 from functools import cache
@@ -13,13 +14,15 @@ import airportsdata
 from fastapi import APIRouter, HTTPException
 from pydantic import AfterValidator, Field, NaiveDatetime, StringConstraints, model_validator
 
-from . import airlines, db, live
+from . import airlines, db, live, towns
 from .common import Body, Text, Title, get_or_404, today, utcnow
 from .geo import along, distance_km
 
 router = APIRouter(prefix="/api/travel", tags=["travel"])
 UTC = ZoneInfo("UTC")
 # How far outside the scheduled times to look for a live position (early or delayed flights).
+# Roads bend: a drive is typically about a fifth longer than the straight line.
+ROAD_FACTOR, MILES_PER_KM = 1.2, 0.621371
 LOOK_BEFORE, LOOK_AFTER = timedelta(hours=1), timedelta(hours=6)
 
 
@@ -97,6 +100,36 @@ class PlaceIn(Body):
         return self
 
 
+class Stop(Body):
+    name: Title
+    region: Annotated[str, StringConstraints(max_length=100)] = ""
+    country: Country
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+class DriveIn(Body):
+    """A drive belongs to a trip: one that exists, or a new one made with the drive's dates."""
+
+    trip_id: int | None = None
+    new_trip: Title | None = None
+    first_day: date
+    last_day: date
+    stops: list[Stop] = Field(min_length=2, max_length=40, description="In driving order, start and end included")
+    miles: int | None = Field(None, ge=1, le=100_000, description="Leave out to use an estimate")
+    notes: Text = ""
+
+    @model_validator(mode="after")
+    def check_drive(self):
+        if (self.trip_id is None) == (self.new_trip is None):
+            raise ValueError("Choose a trip, or name a new one")
+        if self.last_day < self.first_day:
+            raise ValueError("The drive ends before it starts")
+        if any((a.lat, a.lon) == (b.lat, b.lon) for a, b in zip(self.stops, self.stops[1:])):
+            raise ValueError("The same stop is listed twice in a row")
+        return self
+
+
 def _utc(local: datetime, code: str) -> datetime:
     return local.replace(tzinfo=ZoneInfo(airports()[code]["tz"])).astimezone(UTC)
 
@@ -131,6 +164,34 @@ def _flight_out(row) -> dict:
         "distance_km": round(distance_km(_point(origin), _point(destination))),
         "status": "been" if arrives <= utcnow() else "planned",
     }
+
+
+def _drive_out(row, now: date) -> dict:
+    stops = json.loads(row["stops"])
+    points = [(s["lat"], s["lon"]) for s in stops]
+    straight = sum(distance_km(a, b) for a, b in zip(points, points[1:])) * MILES_PER_KM
+    # Rounded to tens, so it doesn't look more exact than it is.
+    estimate = max(1, round(straight * ROAD_FACTOR, -1 if straight >= 25 else 0))
+    return {
+        **dict(row), "stops": stops, "about_miles": int(row["miles"] or estimate),
+        "status": "been" if date.fromisoformat(row["last_day"]) < now else "planned",
+    }
+
+
+def _drives(conn) -> list[dict]:
+    now = today(conn)
+    return [_drive_out(r, now) for r in conn.execute("SELECT * FROM drives ORDER BY first_day, id").fetchall()]
+
+
+def _save_drive(conn, body: DriveIn) -> dict:
+    """Column values for the drive, making its trip first if it needs one."""
+    values = body.model_dump(mode="json", exclude={"new_trip"})
+    if body.new_trip:
+        values["trip_id"] = db.insert(conn, "trips", {
+            "name": body.new_trip, "notes": "", "start_date": values["first_day"], "end_date": values["last_day"]})
+    else:
+        _check_trip(conn, body.trip_id)
+    return values | {"stops": json.dumps(values["stops"])}
 
 
 def _callsign(row) -> str | None:
@@ -178,6 +239,12 @@ def search_airports(q: Annotated[str, StringConstraints(strip_whitespace=True, m
     return [_airport_out(code) for *_, code in sorted(ranked)[:10]]
 
 
+@router.get("/towns")
+def search_towns(q: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=60)]):
+    """Up to 10 towns or US national parks. A state can follow a comma: Springfield, MO."""
+    return towns.search(q)
+
+
 @router.get("/trips")
 def list_trips():
     with db.tx(write=False) as conn:
@@ -193,12 +260,13 @@ def create_trip(body: TripIn):
 
 @router.get("/trips/{trip_id}")
 def get_trip(trip_id: int):
-    """The trip with its flights and places."""
+    """The trip with its flights, drives and places."""
     with db.tx(write=False) as conn:
         trip = _trip_out(get_or_404(conn, "trips", trip_id), today(conn))
         return {
             **trip,
             "flights": [f for f in _flights(conn) if f["trip_id"] == trip_id],
+            "drives": [d for d in _drives(conn) if d["trip_id"] == trip_id],
             "places": [p for p in _places(conn, _trips(conn)) if p["trip_id"] == trip_id],
         }
 
@@ -213,7 +281,7 @@ def replace_trip(trip_id: int, body: TripIn):
 
 @router.delete("/trips/{trip_id}", status_code=204)
 def delete_trip(trip_id: int):
-    """Also deletes the trip's flights and places."""
+    """Also deletes the trip's flights, drives and places."""
     with db.tx() as conn:
         get_or_404(conn, "trips", trip_id)
         conn.execute("DELETE FROM trips WHERE id = ?", [trip_id])
@@ -302,6 +370,29 @@ def _on_route(found: list[dict], origin, destination) -> dict | None:
     return best if best and detour(best) <= limit else None
 
 
+@router.post("/drives", status_code=201)
+def create_drive(body: DriveIn):
+    with db.tx() as conn:
+        drive_id = db.insert(conn, "drives", _save_drive(conn, body))
+        return _drive_out(get_or_404(conn, "drives", drive_id), today(conn))
+
+
+@router.put("/drives/{drive_id}")
+def replace_drive(drive_id: int, body: DriveIn):
+    with db.tx() as conn:
+        get_or_404(conn, "drives", drive_id)
+        db.update(conn, "drives", drive_id, _save_drive(conn, body))
+        return _drive_out(get_or_404(conn, "drives", drive_id), today(conn))
+
+
+@router.delete("/drives/{drive_id}", status_code=204)
+def delete_drive(drive_id: int):
+    """The trip it belongs to stays."""
+    with db.tx() as conn:
+        get_or_404(conn, "drives", drive_id)
+        conn.execute("DELETE FROM drives WHERE id = ?", [drive_id])
+
+
 @router.get("/places")
 def list_places():
     with db.tx(write=False) as conn:
@@ -333,13 +424,14 @@ def delete_place(place_id: int):
 
 
 @router.get("/map")
-def flight_map():
-    """Everything the globe needs: routes, places, countries, the next trip and totals."""
+def travel_map():
+    """Everything the globe needs: flight routes, drives, places, countries, the next trip and totals."""
     with db.tx(write=False) as conn:
         trips, flights = _trips(conn), _flights(conn)
-        places = _places(conn, trips)
+        drives, places = _drives(conn), _places(conn, trips)
     seen = [(p["country"], p["status"]) for p in places]
     seen += [(f[end]["country"], f["status"]) for f in flights for end in ("origin", "destination")]
+    seen += [(s["country"], d["status"]) for d in drives for s in d["stops"]]
     countries = {}
     for country, status in seen:
         if countries.get(country) != "been":
@@ -347,23 +439,36 @@ def flight_map():
     flown = [f for f in flights if f["status"] == "been"]
     return {
         "routes": flights,
+        "drives": drives,
         "places": places,
         "countries": countries,
         "next_trip": next((t for t in trips if t["status"] == "upcoming"), None),
         "totals": {
             "flights_taken": len(flown),
             "km_flown": sum(f["distance_km"] for f in flown),
+            "miles_driven": sum(d["about_miles"] for d in drives if d["status"] == "been"),
             "countries_been": sum(s == "been" for s in countries.values()),
         },
     }
 
 
 def calendar_items(conn, first: date, last: date) -> list[dict]:
+    trips = _trips(conn)
     items = [
         {"type": "trip", "id": t["id"], "title": t["name"], "all_day": True,
          "start": f"{t['start_date']}T00:00:00", "end": f"{t['end_date']}T00:00:00"}
-        for t in _trips(conn)
+        for t in trips
         if t["start_date"] <= last.isoformat() and t["end_date"] >= first.isoformat()
+    ]
+    trip_dates = {t["id"]: (t["start_date"], t["end_date"]) for t in trips}
+    items += [
+        {"type": "drive", "id": d["id"], "trip_id": d["trip_id"], "all_day": True,
+         "title": f"Drive: {d['stops'][0]['name']} → {d['stops'][-1]['name']}",
+         "start": f"{d['first_day']}T00:00:00", "end": f"{d['last_day']}T00:00:00"}
+        for d in _drives(conn)
+        if d["first_day"] <= last.isoformat() and d["last_day"] >= first.isoformat()
+        # A trip that is all one drive already shows on those days.
+        and (d["first_day"], d["last_day"]) != trip_dates[d["trip_id"]]
     ]
     for f in _flights(conn):
         # Crossing the date line eastward, a flight can land on an earlier local date.

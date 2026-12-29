@@ -1,4 +1,4 @@
-import { BookOpen, Check as Tick, Luggage, Plane, Plus } from "lucide-react";
+import { BookOpen, Car, Check as Tick, Luggage, Plane, Plus } from "lucide-react";
 import { useState } from "react";
 import {
   type CalendarItem, type EventItem, type EventRecord, type Occurrence, type Recurrence, useGet, useSave,
@@ -25,7 +25,7 @@ export function useItemDialog(): DialogState {
     add: (day) => setTarget({ day }),
     open: (item) => {
       if (item.type === "event") setTarget({ item });
-      else location.hash = { reading: "bible", todo: "daily", trip: "travel", flight: "travel" }[item.type];
+      else location.hash = { reading: "bible", todo: "daily", trip: "travel", flight: "travel", drive: "travel" }[item.type];
     },
     close: () => setTarget(null),
   };
@@ -39,7 +39,7 @@ export function ItemDialog({ state }: { state: DialogState }) {
 
 export function ItemRow(props: { item: CalendarItem; when?: string; onOpen: (item: CalendarItem) => void }) {
   const { item } = props;
-  const Icon = { trip: Luggage, flight: Plane, reading: BookOpen, todo: Tick, event: null }[item.type];
+  const Icon = { trip: Luggage, flight: Plane, drive: Car, reading: BookOpen, todo: Tick, event: null }[item.type];
   const time = item.all_day
     ? item.start.slice(0, 10) === item.end.slice(0, 10) ? "All day" : dayRange(item.start, item.end)
     : `${clock(item.start)} – ${clock(item.end)}`;

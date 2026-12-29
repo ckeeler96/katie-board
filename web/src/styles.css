@@ -88,7 +88,7 @@ dialog .stack { gap: 10px; margin-top: 14px; }
 .item > span { min-width: 0; overflow-wrap: anywhere; }
 .item strong { font-weight: 600; display: block; }
 .dot { display: inline-grid; place-items: center; flex: none; width: 12px; height: 12px; margin: 6px; border-radius: 50%; background: var(--event); color: #fff; }
-.dot.trip { background: var(--trip); } .dot.flight { background: var(--flight); } .dot.reading { background: var(--reading); }
+.dot.trip { background: var(--trip); } .dot.flight { background: var(--flight); } .dot.drive { background: #3d7a80; } .dot.reading { background: var(--reading); }
 .dot:has(svg) { width: 24px; height: 24px; margin: 0; }
 .done { text-decoration: line-through; color: var(--muted); }
 .check { appearance: none; flex: none; width: 24px; height: 24px; margin: 0; border: 2px solid #9aa69f; border-radius: 50%; cursor: pointer; background: center/14px no-repeat; }
@@ -241,6 +241,10 @@ li.todo label > span { min-width: 0; } li.todo small { display: block; font-weig
 .tag.live { display: block; background: var(--sun); color: #2b1d00; }
 .trips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 20px; align-items: start; }
 .trips:empty { display: none; }
+.stops { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.stops li { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 14px; border-radius: 12px; background: var(--bg); }
+.stops li > span { flex: 1; min-width: 0; font-weight: 550; overflow-wrap: anywhere; } .stops small { font-weight: 400; }
+.stops b { color: var(--muted); min-width: 1.2em; }
 
 /* Dialogs and forms */
 dialog { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 24px; border: 0; border-radius: 22px; color: var(--ink); overflow-y: auto; }
@@ -251,7 +255,9 @@ dialog form + form { margin-top: 18px; padding-top: 18px; border-top: 1px solid 
 .field { display: grid; gap: 5px; align-content: start; min-width: 0; }
 .field > span, legend { font-weight: 600; font-size: .92rem; }
 input:not([type="checkbox"], [type="radio"]), select, textarea { width: 100%; min-width: 0; min-height: 44px; padding: 9px 13px; border: 1.5px solid #b9c2bc; border-radius: 12px; background: #fff; }
-.card-head select { width: auto; min-height: 36px; padding: 4px 10px; }
+/* Safari ignores the size and shape above unless its own menu style is turned off. */
+select { appearance: none; padding-right: 36px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%2355625b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5l4 4 4-4'/%3E%3C/svg%3E") right 12px center/14px no-repeat; }
+.card-head select { width: auto; min-height: 36px; padding: 4px 34px 4px 10px; }
 textarea { resize: vertical; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
 .form-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
