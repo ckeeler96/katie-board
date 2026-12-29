@@ -15,7 +15,7 @@ const miles = (km: number) => Math.round(km * 0.621371).toLocaleString();
 
 type Editing =
   | { kind: "trip"; trip?: Trip }
-  | { kind: "flight"; flight?: Flight; trip?: Trip }
+  | { kind: "flight"; flight?: Flight; trip?: Trip; day?: string }
   | { kind: "drive"; drive?: Drive; trip?: Trip }
   | { kind: "place"; place?: Place; trip?: Trip };
 
@@ -76,6 +76,7 @@ export default function TravelPage({ today }: { today: string }) {
           {live.map((l) => <LiveCard key={l.flight_id} live={l} flight={routes.find((f) => f.id === l.flight_id)} />)}
           {next ? (
             <div>
+              <small>Next trip</small>
               <h2>{next.name}</h2>
               <Countdown trip={next} flight={routes.find((f) => f.trip_id === next.id && f.status === "planned")} />
               <p>{dayRange(next.start_date, next.end_date)}</p>
@@ -107,7 +108,7 @@ export default function TravelPage({ today }: { today: string }) {
 
       {editing?.kind === "trip" && <TripForm trip={editing.trip} today={today} onClose={() => setEditing(null)} />}
       {editing?.kind === "flight" && (
-        <FlightForm flight={editing.flight} trip={editing.trip} trips={trips.data} today={today} onClose={() => setEditing(null)} />
+        <FlightForm flight={editing.flight} trip={editing.trip} day={editing.day} trips={trips.data} today={today} onClose={() => setEditing(null)} />
       )}
       {editing?.kind === "drive" && (
         <DriveForm drive={editing.drive} trip={editing.trip} trips={trips.data} today={today} onClose={() => setEditing(null)} />
@@ -180,7 +181,7 @@ function TripCard(props: { trip: Trip; flights: Flight[]; drives: Drive[]; place
       {trip.notes && <p className="notes-text">{trip.notes}</p>}
       <Stops flights={props.flights} drives={props.drives} places={props.places} onEdit={props.onEdit} />
       <div className="row wrap">
-        <button className="button small" onClick={() => props.onEdit({ kind: "flight", trip })}><Plus size={15} /> Flight</button>
+        <button className="button small" onClick={() => props.onEdit({ kind: "flight", trip, day: props.flights.length ? trip.end_date : trip.start_date })}><Plus size={15} /> Flight</button>
         <button className="button small" onClick={() => props.onEdit({ kind: "drive", trip })}><Plus size={15} /> Drive</button>
         <button className="button small" onClick={() => props.onEdit({ kind: "place", trip })}><Plus size={15} /> Place</button>
       </div>
@@ -448,9 +449,9 @@ function DriveForm(props: { drive?: Drive; trip?: Trip; trips: Trip[]; today: st
   );
 }
 
-function FlightForm(props: { flight?: Flight; trip?: Trip; trips: Trip[]; today: string; onClose: () => void }) {
+function FlightForm(props: { flight?: Flight; trip?: Trip; day?: string; trips: Trip[]; today: string; onClose: () => void }) {
   const { flight, trip } = props;
-  const day = trip?.start_date ?? props.today;
+  const day = props.day ?? trip?.start_date ?? props.today;
   const [origin, setOrigin] = useState(flight?.origin ?? null);
   const [destination, setDestination] = useState(flight?.destination ?? null);
   const [form, setForm] = useState({

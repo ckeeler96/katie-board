@@ -1,6 +1,6 @@
 import { geoCentroid, geoDistance, geoGraticule10, geoInterpolate, geoOrthographic, geoPath } from "d3-geo";
 import isoCountries from "i18n-iso-countries";
-import { Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { feature, mesh } from "topojson-client";
 import states from "us-atlas/states-10m.json";
@@ -25,7 +25,7 @@ const at = (p: { lat: number; lon: number }): Point => [p.lon, p.lat];
 /** Every flight and drive, as one kind of line to follow. */
 const routesOf = (map: TravelMap): Route[] => [
   ...map.routes.map((f) => ({
-    key: `f${f.id}`, flight: f.id, points: [at(f.origin), at(f.destination)], names: [], day: f.departs_local,
+    key: `f${f.id}`, flight: f.id, points: [at(f.origin), at(f.destination)], names: [f.origin.city, f.destination.city], day: f.departs_local,
     status: f.status, title: `${f.origin.city} to ${f.destination.city}`,
   })),
   ...map.drives.map((d) => ({
@@ -46,10 +46,11 @@ function along(points: Point[], fraction: number): Point {
   return points[0];
 }
 
-/** Where to look: flights from afar, drives close up so the whole route fits. */
+/** Where to look: as close as the whole route allows, so short trips are easy to see too. */
 function viewOf(route: Route): { center: Point; zoom: number } {
-  if (route.flight) return { center: along(route.points, 0.5), zoom: 1 };
-  const center = geoCentroid({ type: "MultiPoint", coordinates: route.points }) as Point;
+  const center = route.flight
+    ? along(route.points, 0.5)
+    : (geoCentroid({ type: "MultiPoint", coordinates: route.points }) as Point);
   const reach = Math.max(...route.points.map((p) => geoDistance(center, p)));
   const zoom = reach < Math.PI / 2 ? 0.72 / Math.max(Math.sin(reach), 0.001) : 1;
   return { center, zoom: Math.min(Math.max(zoom, 1), MAX_ZOOM) };
@@ -62,10 +63,15 @@ export function Globe({ map, live }: { map: TravelMap; live: Live[] }) {
 
   const flying = live.filter((l) => l.position && l.phase === "en_route");
   const routes = useMemo(() => routesOf(map), [map]);
-  const planned = routes.filter((r) => r.status === "planned");
-  const tour = planned.length ? planned : routes;
+  // What's ahead first, then past trips from the newest back.
+  const tour = useMemo(
+    () => [...routes.filter((r) => r.status === "planned"), ...routes.filter((r) => r.status === "been").reverse()],
+    [routes],
+  );
   const airborne = flying.length ? routes.find((r) => r.flight === flying[0].flight_id) : undefined;
-  const current: Route | undefined = airborne ?? tour[index % (tour.length || 1)];
+  const turn = tour.length ? index % tour.length : 0;
+  const current: Route | undefined = airborne ?? tour[turn];
+  const go = (by: number) => setIndex((turn + by + tour.length) % tour.length);
 
   // The drawing loop reads the latest values from here, so it never has to restart.
   const scene = useRef({ map, routes, flying, current, paused, airborne: !!airborne, touring: tour.length > 1 });
@@ -233,11 +239,9 @@ export function Globe({ map, live }: { map: TravelMap; live: Live[] }) {
       } else if (current) {
         const p = Math.min(progress, 0.985);
         const [here, ahead] = [along(current.points, p), along(current.points, p + 0.015)];
+        if (zoom > 1.5) labels(current, size);
         if (current.flight) plane(here, ahead);
-        else {
-          if (zoom > 1.5) labels(current, size);
-          car(here, ahead);
-        }
+        else car(here, ahead);
       }
       context.restore();
     };
@@ -323,13 +327,17 @@ export function Globe({ map, live }: { map: TravelMap; live: Live[] }) {
   return (
     <figure className="globe">
       <canvas ref={canvas} role="img" aria-label={`Globe. ${caption}. ${map.totals.countries_been} countries visited.`} />
-      <figcaption>
-        <span>{caption}</span>
-        {current && !airborne && (
+      {current && !airborne && (
+        <div className="globe-controls">
+          {tour.length > 1 && <button className="icon-button" aria-label="Previous on the globe" onClick={() => go(-1)}><ChevronLeft /></button>}
           <button className="icon-button" aria-label={paused ? "Play" : "Pause"} onClick={() => setPaused(!paused)}>
             {paused ? <Play size={16} /> : <Pause size={16} />}
           </button>
-        )}
+          {tour.length > 1 && <button className="icon-button" aria-label="Next on the globe" onClick={() => go(1)}><ChevronRight /></button>}
+        </div>
+      )}
+      <figcaption>
+        <span>{caption}{tour.length > 1 && !airborne && <small> · {turn + 1} of {tour.length}</small>}</span>
       </figcaption>
       <p className="legend"><i className="been" /> Been <i className="planned" /> Planned</p>
     </figure>

@@ -225,6 +225,7 @@ li.todo label > span { min-width: 0; } li.todo small { display: block; font-weig
 .globe canvas { width: min(100%, 520px); aspect-ratio: 1; touch-action: pan-y; cursor: grab; }
 .globe canvas:active { cursor: grabbing; }
 .globe figcaption { display: flex; align-items: center; gap: 6px; min-height: 40px; text-align: center; }
+.globe-controls { display: flex; gap: 14px; }
 .legend { display: flex; align-items: center; gap: 6px; font-size: .88rem; }
 .legend i { width: 12px; height: 12px; border-radius: 50%; } .legend i + i, .legend .planned { margin-left: 10px; }
 .legend .been { background: var(--been); } .legend .planned { background: var(--planned); }
