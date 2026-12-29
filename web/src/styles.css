@@ -10,7 +10,7 @@
   --petal-1: #ec5b8d; --petal-2: #ff9db9; --petal-3: #fbb84f;
   --world: #7b1f47; --globe-sea: #4d0f2c; --globe-land: #a35577; --globe-grid: #661c40; --planned: #ffb0c6;
   --sun: #f9c25b; --been: #ffd37d; --danger: #b3261e; --warm: #fff0d2; --flame: #a84a10; --water: #2b7fb0; --water-full: #58abd9;
-  --trip: #b0671a; --flight: #3a78b5; --drive: #3d7f7a; --reading: #8f5cc0; --todo: #4f7f4a; --event: #d63a75;
+  --trip: #b0671a; --flight: #3a78b5; --drive: #3d7f7a; --reading: #8f5cc0; --todo: #4f7f4a; --event: #d63a75; --soot: #4a1a30;
   --heading: "Yeseva One", Georgia, serif; --script: "Parisienne", cursive;
   --heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.2C5.2 16 1.8 12.6 1.8 8.3 1.8 5.2 4.2 3 7 3c2 0 3.9 1.1 5 2.9C13.1 4.1 15 3 17 3c2.8 0 5.2 2.2 5.2 5.3 0 4.3-3.4 7.7-10.2 12.9Z'/%3E%3C/svg%3E");
   --heart-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 21.2C5.2 16 1.8 12.6 1.8 8.3 1.8 5.2 4.2 3 7 3c2 0 3.9 1.1 5 2.9C13.1 4.1 15 3 17 3c2.8 0 5.2 2.2 5.2 5.3 0 4.3-3.4 7.7-10.2 12.9Z'/%3E%3C/svg%3E");
@@ -43,7 +43,7 @@
     --ink: #fdeaf0; --muted: #d6adbd; --edge: #ac7c90; --shadow: #0003;
     --sky-1: #4a1f38; --sky-2: #3a2145; --hill: #4c6345; --hill-2: #3b5237; --stem: #7ca06b; --petal-1: #e5608f; --petal-2: #f79ab7;
     --danger: #ffa195; --warm: #4a3320; --flame: #f5ab70; --water: #7cc4ec; --water-full: #3f8fc0;
-    --todo: #5d9157; --event: #dd4c83;
+    --todo: #5d9157; --event: #dd4c83; --soot: #b5708d;
   }
   [data-theme="lilac"] {
     --side: #33234f; --side-ink: #eadfff; --side-hover: #46336a; --tab: #e2d3ff; --tab-ink: #3c2368;
@@ -174,6 +174,25 @@ li.reading a { display: inline-flex; align-items: center; gap: 4px; font-size: .
 .big { font-size: 3rem; line-height: 1; font-weight: 700; }
 .big span { font-size: 1.1rem; font-weight: 500; }
 
+/* Rockets and Concorde */
+.hull { fill: #fff; stroke: #7a3553; stroke-width: 1.1; stroke-linejoin: round; }
+.booster .dark { fill: var(--soot); } .stripe { fill: var(--petal-1); } .top-stage .heart { fill: var(--petal-1); }
+.flame { fill: #ffb13d; opacity: 0; transform-box: fill-box; transform-origin: top; }
+.hero .pad { position: absolute; z-index: 1; right: 15%; bottom: 6px; width: 48px; height: 150px; padding: 0; border: 0; background: none; border-radius: 14px; }
+.pad svg { display: block; height: 100%; margin: 0 auto; overflow: visible; }
+.pad:hover .top-stage, .pad:hover .booster { filter: brightness(1.04) drop-shadow(0 0 5px #fff); }
+.concorde { position: absolute; right: 33%; top: 20px; width: 178px; transform: rotate(-7deg); overflow: visible; }
+.concorde .tail, .concorde .wing { fill: #fff; stroke: #7a3553; stroke-width: 1.1; stroke-linejoin: round; } .concorde .wing { fill: #fbe3eb; }
+.concorde .stripe { stroke: var(--petal-1); stroke-width: 1.6; fill: none; } .concorde :is(.glass, .dark) { fill: #4a1a30; }
+.contrail { stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1 6; opacity: .9; }
+.card.launch-card { position: relative; padding-right: 92px; } .launch-card > svg { position: absolute; right: 22px; bottom: 20px; height: 150px; }
+.launch-card .card-head { margin-right: -70px; } .launch-card strong, .launch-card p > small { display: block; overflow-wrap: anywhere; }
+.launch-card .countdown { gap: 18px; margin: 0; } .launch-card .countdown b { font-size: 2.3rem; font-weight: 400; }
+.liftoff { position: fixed; z-index: 8; left: calc(50% - 40px); top: 100%; width: 80px; pointer-events: none; }
+.liftoff svg { display: block; height: 300px; overflow: visible; }
+.liftoff i { display: block; width: 24px; height: 24px; margin: 6px auto; position: relative; left: 28px; background: var(--petal-1); mask: var(--heart) center/contain no-repeat; }
+.liftoff i:nth-of-type(3n) { background: var(--petal-3); } .liftoff i:nth-of-type(3n + 1) { background: var(--petal-2); }
+
 /* Calendar */
 .calendar-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
 .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
@@ -297,7 +316,7 @@ li.todo label > span { min-width: 0; } li.todo small { display: block; font-weig
 .legend .been { background: var(--been); } .legend .planned { background: var(--planned); }
 .world-side { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
 .world-side h2 { font-size: 1.8rem; }
-.showing { min-height: 225px; } .showing h2 { overflow-wrap: anywhere; }
+.showing { min-height: 285px; } .on-concorde { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #ffffff59; } .showing h2 { overflow-wrap: anywhere; }
 .next-up { padding: 14px 16px; border-radius: 16px; background: #ffffff1f; }
 .countdown { display: flex; gap: 22px; margin: 6px 0; }
 .countdown span { display: grid; } .countdown b { font-size: 3rem; line-height: 1; }
@@ -377,6 +396,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
   .card { padding: 18px; }
   .hero { padding: 20px 22px; min-height: 290px; align-items: start; }
   .sky { width: 100%; mask-image: none; height: 48%; overflow: visible; }
+  .hero .pad { right: 12%; height: 118px; width: 44px; } .concorde { right: 40%; top: auto; bottom: 104px; width: 104px; }
   .progress-card { gap: 14px; position: relative; }
   .progress-card .grow { flex: 1 1 170px; }
   .progress-card .icon-button { position: absolute; right: 10px; bottom: 12px; }
@@ -404,6 +424,17 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
   .check:checked { animation: pop .3s ease-out; }
   .done { transition: color .2s; }
   progress::-webkit-progress-value { transition: width .3s; } .ring .fill { transition: stroke-dasharray .4s, stroke-dashoffset .4s; }
+  .concorde { animation: glide 4.5s cubic-bezier(.2, .7, .3, 1); }
+  @keyframes glide { from { transform: translate(-620px, 60px) rotate(-7deg); opacity: 0; } 15% { opacity: 1; } }
+  .liftoff { animation: liftoff 2.8s cubic-bezier(.5, 0, .7, .6) forwards; } .liftoff .flame { opacity: 1; animation: flicker .12s alternate infinite; }
+  @keyframes liftoff { to { transform: translateY(calc(-100vh - 650px)); } }
+  .pad.flying .top-stage { animation: top-flight 5.4s; }
+  .pad.flying .booster { animation: booster-flight 4.4s; }
+  .pad.flying .flame { animation: burn 4.4s, flicker .12s alternate infinite; }
+  @keyframes top-flight { 3.7% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.6, 0, .9, .5); } 31.5% { transform: translateY(-330px); opacity: 1; } 31.6% { transform: translateY(-330px); opacity: 0; } 90% { transform: none; opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes booster-flight { 4.6% { transform: none; animation-timing-function: cubic-bezier(.6, 0, .9, .5); } 38.6%, 48% { transform: translateY(-330px); animation-timing-function: cubic-bezier(.1, .6, .3, 1); } to { transform: none; } }
+  @keyframes burn { 0%, 40% { opacity: 1; } 41%, 62% { opacity: 0; } 66%, 98% { opacity: 1; } to { opacity: 0; } }
+  @keyframes flicker { to { transform: scaleY(.7); } }
   @keyframes appear { from { opacity: 0; } }
   @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
   @keyframes pop { 40% { transform: scale(1.35); } }

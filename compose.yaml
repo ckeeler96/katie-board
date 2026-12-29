@@ -21,6 +21,7 @@ services:
     environment:
       APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in the .env file}
       LIVE_FLIGHTS: ${LIVE_FLIGHTS:-true}
+      LAUNCHES: ${LAUNCHES:-true}
     volumes:
       # Everything Katie enters lives in ./data on the Mac, outside the containers.
       - ./data:/data

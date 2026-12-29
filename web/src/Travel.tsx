@@ -128,7 +128,7 @@ export default function TravelPage({ today }: { today: string }) {
   );
 }
 
-type Outing = { key: string; title: string; trip?: string; first: string; last: string; status: Status; departs?: string };
+type Outing = { key: string; title: string; trip?: string; first: string; last: string; status: Status; departs?: string; flight?: Flight };
 
 /** Each flight and drive the globe plays, under the same keys the globe uses. */
 function outingsOf(map: TravelMap, trips: Trip[]): Outing[] {
@@ -136,7 +136,7 @@ function outingsOf(map: TravelMap, trips: Trip[]): Outing[] {
   return [
     ...map.routes.map((f) => ({
       key: `f${f.id}`, title: `${f.origin.city} to ${f.destination.city}`, trip: tripName(f.trip_id),
-      first: f.departs_local.slice(0, 10), last: f.arrives_local.slice(0, 10), status: f.status, departs: f.departs_utc,
+      first: f.departs_local.slice(0, 10), last: f.arrives_local.slice(0, 10), status: f.status, departs: f.departs_utc, flight: f,
     })),
     ...map.drives.map((d) => ({
       key: `d${d.id}`, title: d.stops.map((s) => s.name).join(" to "), trip: tripName(d.trip_id),
@@ -160,7 +160,25 @@ function Showing({ outing, today }: { outing: Outing; today: string }) {
           ? <p className="countdown"><span><b>Now</b></span></p>
           : <Countdown days={days} departs={outing.departs} />}
       <p>{dayRange(outing.first, outing.last)}{outing.status === "been" && `, ${outing.last.slice(0, 4)}`}</p>
+      {outing.flight && <OnConcorde flight={outing.flight} />}
     </div>
+  );
+}
+
+const span = (minutes: number) => [Math.floor(minutes / 60) && `${Math.floor(minutes / 60)} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(" ");
+
+/**
+ * Just for fun. Concorde cruised at about 2,160 km/h; the 55 minutes for climbing and landing make
+ * New York to London come out at its usual three and a half hours. It could fly about 7,200 km.
+ */
+function OnConcorde({ flight }: { flight: Flight }) {
+  const minutes = Math.round((flight.distance_km / 2160 * 60 + 55) / 5) * 5;
+  if (minutes >= flight.duration_minutes) return null;
+  return (
+    <p className="on-concorde">
+      On Concorde: about <strong>{span(minutes)}</strong> instead of {span(flight.duration_minutes)}
+      {flight.distance_km > 7200 && ", plus a stop for fuel"}
+    </p>
   );
 }
 

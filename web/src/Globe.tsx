@@ -129,8 +129,8 @@ export function Globe({ map, live, onShow }: { map: TravelMap; live: Live[]; onS
       context.translate(a[0], a[1]);
       context.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]));
       context.beginPath();
-      // Fuselage, wings and tail, nose pointing right.
-      const outline = [[13, 0], [9, -2], [3, -2], [-3, -11], [-6, -11], [-3, -2], [-8, -2], [-11, -5], [-13, -5], [-11, 0]];
+      // Concorde from above: needle nose and one long curved wing, nose pointing right.
+      const outline = [[21, 0], [14, -1.4], [8, -2], [3, -3.6], [-3, -6.5], [-8, -10.5], [-12, -10.5], [-12.5, -2.5], [-16, -1.6], [-18, 0]];
       for (const [x, y] of outline) context.lineTo(x, y);
       for (const [x, y] of [...outline].reverse()) context.lineTo(x, -y);
       context.closePath();

@@ -7,6 +7,7 @@ import { addDays, covers, dayRange, longDay, shortDay } from "./dates";
 import { HabitRow, TodoRow } from "./Daily";
 import { mealDetail, openMealsAt, slots } from "./Meals";
 import { OuraLine } from "./Oura";
+import { Concorde, LaunchCard, LaunchPad, useLiftoff } from "./Rocket";
 import { ErrorText } from "./ui";
 
 function useNow() {
@@ -77,6 +78,8 @@ export function HomePage({ name, today }: { name: string; today: string }) {
   const trip = travel.data?.next_trip;
   const habits = daily.data?.habits.filter((h) => h.that_day.scheduled) ?? [];
   const due = todos.data?.filter((t) => (t.done_on ? t.done_on === today : t.due && t.due <= today)) ?? [];
+  const goals = habits.filter((h) => h.kind === "habit");
+  const liftoff = useLiftoff(today, goals.filter((h) => h.that_day.done).length, goals.length);
   const toBuy = groceries.data?.items.filter((i) => !i.checked_at).length;
 
   return (
@@ -88,6 +91,8 @@ export function HomePage({ name, today }: { name: string; today: string }) {
           <OuraLine day={today} />
         </div>
         <Sky now={now} />
+        <Concorde />
+        <LaunchPad />
       </section>
       <ErrorText error={calendar.error ?? plans.error ?? travel.error ?? meals.error ?? groceries.error ?? daily.error ?? todos.error} />
       <div className="home-grid">
@@ -172,8 +177,10 @@ export function HomePage({ name, today }: { name: string; today: string }) {
               </>
             )}
           </section>
+          <LaunchCard />
         </div>
       </div>
+      {liftoff}
       <ItemDialog state={dialog} />
     </>
   );

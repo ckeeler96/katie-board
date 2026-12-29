@@ -113,6 +113,9 @@ signal (common over oceans) the position is estimated from the schedule and labe
 Only the flight's callsign is sent, and only around the time of the flight. Set
 `LIVE_FLIGHTS=false` to turn it off.
 
+**SpaceX launches** on Home come from [Launch Library 2](https://thespacedevs.com/llapi) by The Space Devs, checked at
+most twice an hour. Only a question for the public schedule is sent. Set `LAUNCHES=false` to turn it off.
+
 ## Development
 
 One `compose.yaml` builds and runs both containers:

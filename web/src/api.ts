@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type Query, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { say } from "./toast";
 
 export type Settings = { display_name: string; timezone: string; today: string };
@@ -107,6 +107,8 @@ export type Measures = { day: string; water: number; mood: number | null; energy
 export type Day = Measures & { note: string; water_goal: number; habits: Habit[]; recent: Measures[] };
 export type Todo = { id: number; title: string; notes: string; due: string | null; done_on: string | null };
 
+export type Launch = { id: string; mission: string; rocket: string; place: string; at: string; known_to: "minute" | "day" | "month" };
+
 export type OuraStatus = {
   app_saved: boolean; connected: boolean; last_success: string | null; problem: string | null; days_saved: number;
 };
@@ -140,7 +142,7 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
 }
 
 /** Read data. The path doubles as its cache key. */
-export const useGet = <T,>(path: string, options: { refetchInterval?: number; enabled?: boolean } = {}) =>
+export const useGet = <T,>(path: string, options: { refetchInterval?: number | ((query: Query<T, ApiError>) => number); enabled?: boolean } = {}) =>
   useQuery<T, ApiError>({ queryKey: [path], queryFn: () => api<T>("GET", path), ...options });
 
 type Change = { method: "POST" | "PUT" | "PATCH" | "DELETE"; path: string; body?: unknown };

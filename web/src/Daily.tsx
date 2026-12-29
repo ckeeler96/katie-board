@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { type Day, type Habit, type HabitDay, type Todo, useGet, useSave } from "./api";
 import { addDays, format, longDay, shortDay } from "./dates";
 import { OuraCard } from "./Oura";
+import { useLiftoff } from "./Rocket";
 import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form, Stepper } from "./ui";
 
 const MOODS = ["Rough", "Low", "Okay", "Good", "Great"];
@@ -52,6 +53,7 @@ function Habits({ title, kind, data }: { title: string; kind: Habit["kind"]; dat
   const all = data.habits.filter((h) => h.kind === kind);
   const due = all.filter((h) => h.that_day.scheduled);
   const off = all.filter((h) => !h.that_day.scheduled);
+  const liftoff = useLiftoff(data.day, due.filter((h) => h.that_day.done).length, kind === "habit" ? due.length : 0);
   const names = all.map((h) => h.name.toLowerCase());
   const ideas = IDEAS[kind].filter((name) => !names.includes(name.toLowerCase()));
   return (
@@ -82,6 +84,7 @@ function Habits({ title, kind, data }: { title: string; kind: Habit["kind"]; dat
           <div className="bubbles">{ideas.map((name) => <Idea key={name} name={name} kind={kind} />)}</div>
         </div>
       )}
+      {liftoff}
       {editing && <HabitForm habit={editing === "new" ? undefined : editing} kind={kind} onClose={() => setEditing(null)} />}
     </section>
   );
