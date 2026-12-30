@@ -17,6 +17,13 @@
 		reverse_proxy api:8000
 	}
 
+	# Mochi's folder. Nothing to see here.
+	@mochi path /.mochi /.mochi/* /backup /backup/ /robots.txt
+	handle @mochi {
+		header Cache-Control no-store
+		reverse_proxy api:8000
+	}
+
 	handle {
 		root * /srv
 		# Oura's sign-in comes back here; the page itself finishes it.

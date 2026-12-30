@@ -33,7 +33,7 @@ const underMore = ["oura", "planner", "goals", "weather", "books", "care", "trav
 const pageFromHash = () => {
   if (location.pathname === "/oura") return "settings"; // coming back from Oura's sign-in
   const id = location.hash.slice(1);
-  if (id === "flags") return id; // not in the menu, on purpose
+  if (id === ".mochi/flags") return id; // not in the menu, on purpose
   return pages.some((p) => p.id === id) ? id : "home";
 };
 
@@ -133,7 +133,7 @@ export function App() {
         {page === "travel" && (
           <Suspense fallback={<p>Loading the globe…</p>}><TravelPage today={today} /></Suspense>
         )}
-        {page === "flags" && <FlagsPage name={display_name} />}
+        {page === ".mochi/flags" && <FlagsPage name={display_name} />}
         {page === "settings" && <SettingsPage settings={settings.data} />}
       </main>
       <Reminders />

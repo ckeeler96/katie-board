@@ -38,5 +38,5 @@ export function countPet(from: Element) {
   pets = [...pets.filter((t) => now - t < 3000), now];
   if (pets.length < 5 || from.closest("dialog")) return; // never leave a half-filled form
   pets = [];
-  location.hash = "flags";
+  location.hash = ".mochi/flags";
 }

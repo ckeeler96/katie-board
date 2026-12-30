@@ -49,7 +49,9 @@ export function FlagsPage({ name }: { name: string }) {
         <div>
           <p>$ whoami</p>
           <h1>{rank(data)}</h1>
-          <p>$ ls flags | wc -l</p>
+          <p>$ pwd</p>
+          <p className="flag-count">/.mochi/flags</p>
+          <p>$ ls | wc -l</p>
           <p className="flag-count">{data.found} of {data.total}</p>
           <div className="flag-bar" aria-hidden><i style={{ width: `${(data.found / data.total) * 100}%` }} /></div>
         </div>

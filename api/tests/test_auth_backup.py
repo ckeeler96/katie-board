@@ -5,13 +5,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import backup, db
+from app.common import save_setting
 from app.main import app, lifespan
 
 from .conftest import PASSWORD
 
 
 def test_every_data_route_needs_login(anon):
-    open_paths = {"/api/login", "/api/logout", "/api/health"}
+    with db.tx() as conn:
+        save_setting(conn, "flags", '["pet"]')  # until then, the hidden folder says 404 to everyone
+    open_paths = {"/robots.txt", "/api/login", "/api/logout", "/api/health"}
     checked = 0
     for path, methods in app.openapi()["paths"].items():
         for method in methods:

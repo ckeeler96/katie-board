@@ -4,9 +4,11 @@ Names stay here until they're captured, so looking through the page's own code g
 Reading this file does. If you're here for that, Katie: respect, but it still counts as a write-up.
 """
 import json
+import posixpath
 from typing import NamedTuple
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 
 from . import db
 from .common import save_setting, setting
@@ -43,6 +45,7 @@ FLAGS = {
     "sign": Flag("eat_mor_chikin", "The cows had a point. Plan a dinner they'd approve of."),
     "pour": Flag("the_good_stuff", "Bring home the right groceries. It comes by the jug."),
     "glass": Flag("hydration_escalation", "Drink all your water, and get something better."),
+    "traversal": Flag("dot_dot_slash", "Somebody left a folder open. The good part is outside it."),
     "steps": Flag("measured_in_falcons", "Wear the ring. Go for a walk. Check the units.", bonus=True),
     "sleep": Flag("perfect_score", "Someone sleeps better than your ring says you do. Wake her.", bonus=True),
 }
@@ -81,3 +84,104 @@ def capture(key: str):
         save_setting(conn, "flags", json.dumps([*found, key]))
         after = _board([*found, key])
     return {"captured": f"KATIE{{{FLAGS[key].name}}}", "rooted": after["complete"] and not before["complete"], "board": after}
+
+
+# ---------- The hidden directory ----------
+
+secret = APIRouter(tags=["flags"])  # behind the login
+public = APIRouter(tags=["flags"])
+
+HERE = "/srv/.mochi"
+# The whole of the "server" that ?file= can wander around in. It is only this table: no real file is ever opened.
+FILES = {
+    f"{HERE}/naps.log": """\
+09:00  nap started
+09:01  nap interrupted (bird)
+09:02  nap resumed
+13:30  lunch
+13:31  nap started
+17:45  nap ended, no survivors
+""",
+    f"{HERE}/treats.txt": """\
+salmon      yes
+chicken     yes, any day but Sunday
+sweet tea   smells interesting, not allowed
+vegetables  who put this here
+""",
+    f"{HERE}/todo.txt": """\
+[x] nap
+[ ] move root.txt out of my home folder before somebody finds it
+[ ] stop trusting ?file=
+[x] nap again
+""",
+    "/etc/passwd": """\
+root:x:0:0:Root Cat:/root:/bin/purr
+mochi:x:1000:1000:Mochi:/srv/.mochi:/bin/meow
+katie:x:1001:1001:Staff:/home/katie:/bin/pet
+""",
+    "/etc/shadow": "Permission denied. Nice instinct, though.\n",
+    "/home/katie/user.txt": "Warm. You're looking for the other one.\n",
+}
+ROOT_FILE = "/root/root.txt"
+
+
+def _hunting() -> bool:
+    """Nothing here admits to existing before the first flag."""
+    with db.tx(write=False) as conn:
+        return bool(_found(conn))
+
+
+@public.get("/robots.txt", response_class=PlainTextResponse)
+def robots():
+    return "User-agent: *\nDisallow: /\n" + ("Disallow: /.mochi/\n" if _hunting() else "")
+
+
+def hidden() -> None:
+    """Checked before the login, so a scan can't tell there's anything here until the first flag."""
+    if not _hunting():
+        raise HTTPException(404, "Not Found")
+
+
+def _index(where: str, rows: list[tuple[str, str, int | str]]) -> HTMLResponse:
+    lines = "".join(f'<tr><td><a href="{link}">{name}</a></td><td>{size}</td></tr>' for name, link, size in rows)
+    return HTMLResponse(f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Index of {where}</title>
+<meta name="viewport" content="width=device-width"><style>body{{background:#111927;color:#e4ecf9;font:16px/1.7 ui-monospace,Menlo,monospace;padding:24px}}
+a{{color:#9fef00}}td{{padding-right:48px}}address{{margin-top:24px;color:#a4b1cd}}</style></head><body><h1>Index of {where}</h1><hr>
+<table>{lines}</table><hr><address>Meowpache/9.0 (Mochi) Server at localhost Port 8080</address></body></html>""")
+
+
+# A name that's in dirb's usual word list, since /.mochi/ isn't.
+@secret.get("/backup")
+@secret.get("/backup/")
+def backup():
+    return _index("/backup", [("../", "/", "-"), (".mochi/", "/.mochi/", "-")])
+
+
+@secret.get("/.mochi/flags")
+@secret.get("/.mochi/flags/")
+def to_scoreboard():
+    return RedirectResponse("/#.mochi/flags", 302)
+
+
+@secret.get("/.mochi")
+@secret.get("/.mochi/")
+def directory(file: str | None = None):
+    if file is None:
+        return _index("/.mochi", [
+            ("../", "/", "-"), ("flags/", "/.mochi/flags/", "-"),
+            *((posixpath.basename(p), f"/.mochi/?file={posixpath.basename(p)}", len(text))
+              for p, text in sorted(FILES.items()) if posixpath.dirname(p) == HERE)])
+    path = posixpath.normpath(posixpath.join(HERE, file))
+    path = "/" + path.lstrip("/")
+    if path == ROOT_FILE:
+        # The board's own popup can't reach this page, so the file says it.
+        result = capture("traversal")
+        board = result["board"]
+        text = (f"KATIE{{{FLAGS['traversal'].name}}}\n\n{board['found']}/{board['total']}\n"
+                "Filed under: improper limitation of a pathname to a litter box (CWE-22).\n")
+        if result["rooted"]:
+            text += "\nYou have root. Something is waiting in /.mochi/flags/\n"
+        return PlainTextResponse(text)
+    if path in FILES:
+        return PlainTextResponse(FILES[path])
+    return PlainTextResponse(f"cat: {path}: No such file or directory\n", 404)

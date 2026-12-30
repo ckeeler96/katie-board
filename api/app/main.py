@@ -38,6 +38,8 @@ async def lifespan(_: FastAPI):
 # The built-in API docs page is off because it loads scripts from an outside site.
 app = FastAPI(title="Katie Board", lifespan=lifespan, openapi_url=None)
 app.include_router(auth.router)
+app.include_router(flags.public)
+app.include_router(flags.secret, dependencies=[Depends(flags.hidden), Depends(auth.require_login)])
 for module in (events, reminders, bible, daily, focus, care, planning, goals, food, oura, travel, launches, weather, books, flags, undo, backup):
     app.include_router(module.router, dependencies=[Depends(auth.require_login)])
 
