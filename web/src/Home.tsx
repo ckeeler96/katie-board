@@ -42,14 +42,15 @@ const TULIPS = Array.from({ length: 15 }, (_, i) => ({
   x: 14 + i * 27 + (i % 3) * 5, y: 153 - (i % 4) * 5, size: 0.95 + ((i * 7) % 5) * 0.12, tone: ((i % 3) + 1) as 1 | 2 | 3,
 }));
 
-/** Two things up there can be caught: Concorde, and the sun or moon. By position, since the words lie over them. */
+/** Two things up there can be caught: Concorde, and the sun or moon. By position, since the words lie over them.
+ * The moon passes behind Concorde some nights, so one click can catch both. */
 function catchInSky(e: MouseEvent<HTMLElement>) {
   if ((e.target as Element).closest("a, button")) return;
   for (const [what, flag] of [[".concorde", "concorde"], [".orb", "sky"]]) {
     const box = e.currentTarget.querySelector(what)?.getBoundingClientRect();
     if (box && e.clientX > box.left - 8 && e.clientX < box.right + 8 && e.clientY > box.top - 8 && e.clientY < box.bottom + 8) {
       hearts(e.currentTarget.querySelector(what)!);
-      return capture(flag);
+      capture(flag);
     }
   }
 }

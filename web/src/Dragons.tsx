@@ -1,4 +1,7 @@
+import { useEffect, useRef, useState } from "react";
+import { hearts } from "./hearts";
 import { Sitting } from "./Mochi";
+import { say } from "./toast";
 
 /* For someone who loves Fourth Wing. All drawn here; nothing is looked up. */
 
@@ -38,18 +41,41 @@ export const Flyover = () => (
   </div>
 );
 
-/** Sits beside Mochi on the shelf. */
-export const LittleDragon = () => (
-  <svg className="little-dragon golden" viewBox="0 0 84 96" aria-hidden>
-    <path className="plume" d="M56 84c12 4 20-2 20-12 0-6-3-10-7-12 0 5-2 8-5 10 1-5 0-9-3-12-3 8-4 16-9 20Z" />
-    <path className="wing" d="M24 56C14 48 6 38 4 26c6 5 10 6 14 5 0 6 3 9 8 9 0 5 2 8 5 9ZM52 56c8-6 14-16 16-28-5 5-9 6-13 5 0 6-3 9-8 9 0 5-1 8-3 9Z" />
-    <path className="scales" d="M22 90C16 68 26 50 38 50s22 18 16 40Z" />
-    <path className="belly" d="M30 88c-4-14 1-28 8-28s12 14 8 28Z" />
-    <ellipse className="scales" cx="30" cy="90" rx="7" ry="4" /><ellipse className="scales" cx="46" cy="90" rx="7" ry="4" />
-    <path className="horn" d="M24 20C18 14 17 8 19 2c5 3 9 8 11 14ZM52 20c6-6 7-12 5-18-5 3-9 8-11 14Z" />
-    <path className="scales" d="M38 12c13 0 21 8 21 18 0 7-4 11-8 14-3 6-8 9-13 9s-10-3-13-9c-4-3-8-7-8-14 0-10 8-18 21-18Z" />
-    <circle className="eye" cx="29" cy="30" r="4.6" /><circle className="eye" cx="47" cy="30" r="4.6" />
-    <circle className="glint" cx="30.6" cy="28.4" r="1.5" /><circle className="glint" cx="48.6" cy="28.4" r="1.5" />
-    <path className="smile" d="M34 43q4 3 8 0M35.5 38v.6M40.5 38v.6" />
-  </svg>
-);
+const WORDS = ["She nearly took off that time", "The little one would like a snack", "She's been practicing", "She thinks she's enormous"];
+
+/** Sits beside Mochi on the shelf. A tap has her try to fly, and petting Mochi does too. */
+export function LittleDragon() {
+  const [happy, setHappy] = useState(false);
+  const taps = useRef(0);
+  useEffect(() => {
+    if (!happy) return;
+    const timer = setTimeout(() => setHappy(false), 2000);
+    return () => clearTimeout(timer);
+  }, [happy]);
+  return (
+    <button
+      type="button" className={`little-dragon golden${happy ? " happy" : ""}`} aria-label="Pet the little dragon" title="Pet the little dragon"
+      onClick={(e) => {
+        hearts(e.currentTarget);
+        say(WORDS[taps.current++ % WORDS.length]);
+        setHappy(true);
+      }}
+    >
+      <svg viewBox="0 0 84 96" aria-hidden>
+        <path className="plume" d="M56 84c12 4 20-2 20-12 0-6-3-10-7-12 0 5-2 8-5 10 1-5 0-9-3-12-3 8-4 16-9 20Z" />
+        <path className="wing left" d="M24 56C14 48 6 38 4 26c6 5 10 6 14 5 0 6 3 9 8 9 0 5 2 8 5 9Z" />
+        <path className="wing right" d="M52 56c8-6 14-16 16-28-5 5-9 6-13 5 0 6-3 9-8 9 0 5-1 8-3 9Z" />
+        <path className="scales" d="M22 90C16 68 26 50 38 50s22 18 16 40Z" />
+        <path className="belly" d="M30 88c-4-14 1-28 8-28s12 14 8 28Z" />
+        <ellipse className="scales" cx="30" cy="90" rx="7" ry="4" /><ellipse className="scales" cx="46" cy="90" rx="7" ry="4" />
+        <path className="horn" d="M24 20C18 14 17 8 19 2c5 3 9 8 11 14ZM52 20c6-6 7-12 5-18-5 3-9 8-11 14Z" />
+        <path className="scales" d="M38 12c13 0 21 8 21 18 0 7-4 11-8 14-3 6-8 9-13 9s-10-3-13-9c-4-3-8-7-8-14 0-10 8-18 21-18Z" />
+        <g className="little-eyes">
+          <circle className="eye" cx="29" cy="30" r="4.6" /><circle className="eye" cx="47" cy="30" r="4.6" />
+          <circle className="glint" cx="30.6" cy="28.4" r="1.5" /><circle className="glint" cx="48.6" cy="28.4" r="1.5" />
+        </g>
+        <path className="smile" d="M34 43q4 3 8 0M35.5 38v.6M40.5 38v.6" />
+      </svg>
+    </button>
+  );
+}
