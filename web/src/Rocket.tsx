@@ -4,7 +4,7 @@ import { type Launch, useGet } from "./api";
 import { toDay } from "./dates";
 import { say } from "./toast";
 
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const HEART = "M0 4C-5 0-5-4-2.5-4-1-4 0-3 0-2 0-3 1-4 2.5-4 5-4 5 0 0 4Z";
 
 /** A slim two-stage rocket. The top half leaves for space; the booster comes home. */
@@ -74,8 +74,12 @@ export function useLiftoff(day: string, done: number, total: number) {
     if (b.day === day && b.total === total && done > b.done && done === total && !still()) setUp(true);
     before.current = { day, done, total };
   }, [day, done, total]);
-  return up && createPortal(
-    <div className="liftoff" onAnimationEnd={(e) => e.target === e.currentTarget && setUp(false)}>
+  return up && <Liftoff onGone={() => setUp(false)} />;
+}
+
+export function Liftoff({ onGone }: { onGone: () => void }) {
+  return createPortal(
+    <div className="liftoff" onAnimationEnd={(e) => e.target === e.currentTarget && onGone()}>
       <Falcon />
       {Array.from({ length: 9 }, (_, i) => <i key={i} style={{ marginLeft: `${((i * 37) % 44) - 22}px` }} />)}
     </div>,

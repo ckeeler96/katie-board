@@ -197,6 +197,42 @@ MIGRATIONS = [
         image TEXT NOT NULL
     );
     """,
+    """
+    ALTER TABLE events ADD COLUMN remind INTEGER;
+    ALTER TABLE todos ADD COLUMN remind_at TEXT;
+    CREATE TABLE reminder_answers (key TEXT PRIMARY KEY, until TEXT, at TEXT NOT NULL);
+
+    CREATE TABLE focus_sessions (
+        id INTEGER PRIMARY KEY,
+        key TEXT NOT NULL UNIQUE,
+        day TEXT NOT NULL,
+        title TEXT NOT NULL,
+        minutes INTEGER NOT NULL
+    );
+
+    CREATE TABLE care_products (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        area TEXT NOT NULL CHECK (area IN ('skin', 'hair')),
+        status TEXT NOT NULL CHECK (status IN ('using', 'want', 'finished')),
+        opened_on TEXT,
+        notes TEXT NOT NULL
+    );
+    CREATE TABLE care_steps (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        area TEXT NOT NULL CHECK (area IN ('skin', 'hair')),
+        part TEXT NOT NULL CHECK (part IN ('morning', 'evening')),
+        weekdays TEXT NOT NULL,
+        position INTEGER NOT NULL,
+        product_id INTEGER REFERENCES care_products (id) ON DELETE SET NULL
+    );
+    CREATE TABLE care_log (
+        step_id INTEGER NOT NULL REFERENCES care_steps (id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        PRIMARY KEY (step_id, day)
+    );
+    """,
 ]
 
 

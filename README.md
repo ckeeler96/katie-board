@@ -2,7 +2,7 @@
 
 A private, self-hosted life dashboard. It runs on a Mac in Docker and is used from a web browser.
 
-**Ready now:** Home, Daily, Calendar, Weather, Bible, Books, Meals (with groceries) and Travel.
+**Ready now:** Home, Daily, Calendar, Weather, Bible, Books, Skin & Hair, Meals (with groceries) and Travel.
 **Still to come:** see [backlog.md](backlog.md).
 
 ## Start it (Mac, Apple Silicon or Intel)
@@ -51,12 +51,19 @@ connect again after restoring one. If `PORT` changes, the Redirect URI at Oura h
 
 ## Data comes in, not out
 
-Everything is stored in the `data` folder on the Mac. The app makes two kinds of outside request:
+Everything is stored in the `data` folder on the Mac. The app itself makes these outside requests, and
+no others:
 
 - **Flights:** near the time of a flight, it sends that flight's callsign to adsb.lol to look up the
   plane's position.
 - **Oura, only once connected:** about once an hour it asks Oura for new numbers. It sends the sign-in
   details Oura issued and the dates it wants, nothing from the board.
+- **Weather, once a town is chosen:** the rough position of each town on the Weather tab, to Open-Meteo and the
+  US National Weather Service.
+- **Books:** the title and author of a book, to Open Library, for its details and cover.
+- **Rocket launches:** a request for SpaceX's public launch schedule, to The Space Devs.
+
+Flights, weather, books and launches can each be turned off in `.env`; more about them is under "What it does".
 
 There is no analytics or tracking, and the page is blocked from contacting any other server. ESV links open
 esv.org only when clicked.
@@ -90,6 +97,10 @@ docker compose up -d
 - **Daily** – habits and vitamins with streaks, on any days of the week; vitamin doses, up to six a day,
   where past days keep the dose taken then; Oura numbers once connected; water, mood and energy; a note
   for each day; and to-dos, which also show on the calendar when they have a due date.
+- **Reminders** – for events and to-dos, with snooze. They pop up on the board, and as Mac notifications once allowed
+  in Settings. The board has to be open in a tab or window; nothing is sent through an outside service.
+- **Focus timer** – on Daily, keeps running on every page, and adds up the day's focus time.
+- **Skin & Hair** – morning and evening routines for each day of the week, and a product list.
 - **Calendar** – month and week views; one-time, all-day and repeating events; drag an event to move it, or
   change or cancel a single date of a series. Bible readings and SpaceX launches can be hidden.
   `GET /api/calendar` also includes trips, flights, drives and Bible readings.

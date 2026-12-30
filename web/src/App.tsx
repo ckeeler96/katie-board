@@ -1,16 +1,19 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { BookOpen, CalendarDays, CircleDot, CloudSun, Ellipsis, House, LibraryBig, ListChecks, Plane, Settings as Gear, Utensils } from "lucide-react";
+import { BookOpen, CalendarDays, CircleDot, CloudSun, Ellipsis, House, LibraryBig, ListChecks, Plane, Settings as Gear, Sparkles, Utensils } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { type OuraStatus, type Settings, useGet, useSave } from "./api";
 import { BiblePage } from "./Bible";
 import { BooksPage } from "./Books";
 import { CalendarPage } from "./Calendar";
+import { CarePage } from "./Care";
 import { DailyPage } from "./Daily";
+import { FocusPill } from "./Focus";
 import { HomePage } from "./Home";
 import { MealsPage } from "./Meals";
 import { MochiPeeking } from "./Mochi";
 import { OuraPage } from "./Oura";
 import { QuickAdd } from "./QuickAdd";
+import { Reminders } from "./Reminders";
 import { SettingsPage } from "./SettingsPage";
 import { hush } from "./toast";
 import { Dialog, ErrorText, Field, Form, Notice } from "./ui";
@@ -26,13 +29,14 @@ const pages = [
   { id: "weather", name: "Weather", icon: CloudSun },
   { id: "bible", name: "Bible", icon: BookOpen },
   { id: "books", name: "Books", icon: LibraryBig },
+  { id: "care", name: "Skin & Hair", icon: Sparkles },
   { id: "meals", name: "Meals", icon: Utensils },
   { id: "travel", name: "Travel", icon: Plane },
   { id: "settings", name: "Settings", icon: Gear },
 ];
 
 /** A phone has no room for every tab, so these sit behind More there. */
-const underMore = ["oura", "weather", "books", "travel", "settings"];
+const underMore = ["oura", "weather", "books", "care", "travel", "settings"];
 
 const pageFromHash = () => {
   if (location.pathname === "/oura") return "settings"; // coming back from Oura's sign-in
@@ -97,6 +101,7 @@ export function App() {
       <nav aria-label="Main">
         <p className="brand"><img src="/icon.svg" alt="" width="34" height="34" />{display_name}'s board</p>
         <QuickAdd today={today} />
+        <FocusPill />
         {shown.map(({ id, name, icon: Icon }) => (
           <a key={id} href={`#${id}`} className={underMore.includes(id) ? "extra" : undefined} aria-current={page === id ? "page" : undefined}>
             <Icon size={20} aria-hidden /> <span>{name}</span>
@@ -123,6 +128,7 @@ export function App() {
         {page === "calendar" && <CalendarPage today={today} />}
         {page === "weather" && <WeatherPage />}
         {page === "books" && <BooksPage today={today} />}
+        {page === "care" && <CarePage today={today} />}
         {page === "bible" && <BiblePage today={today} />}
         {page === "meals" && <MealsPage today={today} />}
         {page === "travel" && (
@@ -130,6 +136,7 @@ export function App() {
         )}
         {page === "settings" && <SettingsPage settings={settings.data} />}
       </main>
+      <Reminders />
       <Notice />
     </div>
   );

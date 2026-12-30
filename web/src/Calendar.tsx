@@ -12,6 +12,9 @@ import { useLaunchDays } from "./Rocket";
 import { Check, DeleteButton, Dialog, ErrorText, Field, Form, Stepper } from "./ui";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const MORNING_OF = -9 * 60; // nine hours after an all-day event begins at midnight
+const DAY_REMINDERS = [[MORNING_OF, "That morning, at 9"], [15 * 60, "The day before, at 9 in the morning"], [(7 * 24 - 9) * 60, "A week before, at 9 in the morning"]] as const;
+const TIMED_REMINDERS = [[0, "At the start"], [10, "10 minutes before"], [30, "30 minutes before"], [60, "1 hour before"], [120, "2 hours before"], [24 * 60, "1 day before"]] as const;
 const COLORS = ["#d63a75", "#8f5cc0", "#c2542d", "#4f7f4a", "#3a78b5", "#a5761c"];
 
 /* ---------- Opening things from any page ---------- */
@@ -504,7 +507,7 @@ function WeekList({ today, items = [], launches, dialog, days }: Shared) {
 export function blank(day: string, time = "09:00"): Occurrence {
   return {
     title: "", notes: "", location: "", color: COLORS[0], all_day: false,
-    start: `${day}T${time}`, end: later(`${day}T${time}`, 0, 60).slice(0, 16),
+    start: `${day}T${time}`, end: later(`${day}T${time}`, 0, 60).slice(0, 16), remind: null,
   };
 }
 
@@ -545,7 +548,7 @@ export function EventForm(props: {
   const old = series?.recurrence;
   const [form, setForm] = useState({
     title: initial.title, notes: initial.notes, location: initial.location,
-    color: initial.color ?? COLORS[0], all_day: initial.all_day,
+    color: initial.color ?? COLORS[0], all_day: initial.all_day, remind: initial.remind,
   });
   const [startDay, setStartDay] = useState(initial.start.slice(0, 10));
   const [endDay, setEndDay] = useState(initial.end.slice(0, 10));
@@ -623,7 +626,7 @@ export function EventForm(props: {
           <input required autoFocus maxLength={200} value={form.title} onChange={(e) => set({ title: e.target.value })} />
         </Field>
         <label className="row">
-          <Check label="All day" checked={form.all_day} onChange={() => set({ all_day: !form.all_day })} /> All day
+          <Check label="All day" checked={form.all_day} onChange={() => set({ all_day: !form.all_day, remind: form.remind === null ? null : form.all_day ? 30 : MORNING_OF })} /> All day
         </label>
         <div className="pair">
           <Field label="Starts">
@@ -708,6 +711,12 @@ export function EventForm(props: {
             )}
           </>
         )}
+        <Field label="Remind me">
+          <select value={form.remind ?? ""} onChange={(e) => set({ remind: e.target.value === "" ? null : Number(e.target.value) })}>
+            <option value="">No reminder</option>
+            {(form.all_day ? DAY_REMINDERS : TIMED_REMINDERS).map(([minutes, words]) => <option key={minutes} value={minutes}>{words}</option>)}
+          </select>
+        </Field>
         <Field label="Where">
           <input value={form.location} onChange={(e) => set({ location: e.target.value })} />
         </Field>

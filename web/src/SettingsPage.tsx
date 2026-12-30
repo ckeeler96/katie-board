@@ -2,6 +2,7 @@ import { useState } from "react";
 import { type Settings, useSave } from "./api";
 import { MochiOverEdge } from "./Mochi";
 import { OuraSettings } from "./Oura";
+import { NotificationSettings } from "./Reminders";
 import { chooseTheme, currentTheme, themes } from "./theme";
 import { Field, Form } from "./ui";
 
@@ -47,6 +48,7 @@ export function SettingsPage({ settings }: { settings: Settings }) {
             ))}
           </div>
         </section>
+        <NotificationSettings />
         <OuraSettings />
         <section className="card">
           <h2>Time zone</h2>

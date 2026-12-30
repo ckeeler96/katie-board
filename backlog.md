@@ -2,19 +2,12 @@
 
 ## Order of work
 
-1. **The rest of daily life**
-2. **Planning and goals**
-3. Everything under "Later", in whatever order Katie likes
-4. **Money**, last of all
+1. **Planning and goals**
+2. Everything under "Later", in whatever order Katie likes
+3. **Money**, last of all
 
 Done: Home, Calendar, Bible, Travel, Groceries and meals, Habits, Trackers, To-dos, Daily notes,
-Vitamin doses, Oura ring, Road trips, Weather, Books.
-
-## Next: the rest of daily life
-
-- [ ] Reminders that pop up (due to-dos already show on Home and the calendar)
-- [ ] Focus timer
-- [ ] Skin & Hair: a routine for each day of the week, and a product list
+Vitamin doses, Oura ring, Road trips, Weather, Books, Reminders, Focus timer, Skin & Hair.
 
 ## Next: planning and goals
 
@@ -39,7 +32,7 @@ Vitamin doses, Oura ring, Road trips, Weather, Books.
 
 **Around the app**
 - [ ] Search
-- [ ] Notifications
+- [x] Notifications on the Mac (phones would need https)
 - [x] Dark mode, following the device
 - [x] Quick-add button
 - [ ] Updates with `docker pull` from a private registry

@@ -351,6 +351,26 @@ li.todo label > span { min-width: 0; } li.todo small { display: block; font-weig
 .add-todo { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; } .add-todo .due { grid-column: 1 / -1; }
 .due { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .due input { width: 170px !important; }
 
+.due input.when { width: 230px !important; } li.todo .remind-at { display: flex; align-items: center; gap: 4px; }
+
+/* Reminders */
+.popups { position: fixed; z-index: 7; top: 58px; right: 18px; width: min(370px, calc(100vw - 28px)); display: grid; gap: 52px; pointer-events: none; }
+.popup { position: relative; padding: 16px 18px; border-radius: 22px; background: var(--card); box-shadow: 0 12px 40px #0005, 0 0 0 2px var(--accent); pointer-events: auto; }
+.popup .mochi-peeking { left: auto; right: 20px; width: 74px; bottom: calc(100% - 6px); } .popup strong { display: block; font-size: 1.12rem; overflow-wrap: anywhere; padding-right: 4px; } .popup .row { margin-top: 12px; }
+
+/* Focus timer */
+.focus-now { display: flex; align-items: center; gap: 18px; } .focus-now .ring { width: 118px; } .focus-now .ring text { font-size: 19px; } .focus-now > div { min-width: 0; display: grid; gap: 8px; } .focus-now strong { overflow-wrap: anywhere; }
+.focus-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; } .focus-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+nav a.focus-pill { justify-content: center; gap: 8px; margin: -4px 0 10px; padding: 9px 12px; border-radius: 999px; background: var(--tab); color: var(--tab-ink); font-variant-numeric: tabular-nums; }
+
+/* Skin & Hair */
+.care-step { display: flex; align-items: center; gap: 4px; background: var(--card); } .care-step label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 9px 0; cursor: pointer; font-weight: 550; overflow-wrap: anywhere; } .care-step label small { display: block; font-weight: 400; }
+.care-step.dragging { position: relative; z-index: 2; box-shadow: 0 8px 22px #0004; border-radius: 12px; } .grip { cursor: grab; color: var(--muted); touch-action: none; }
+.care-step label:has(:disabled) { cursor: default; } .care-step :disabled { opacity: .45; }
+.care-week button { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 12px; background: none; text-align: left; } .care-week button:hover { background: var(--tint); } .care-week [aria-current] { background: var(--tint); font-weight: 650; }
+.care-week span { overflow-wrap: anywhere; }
+.towel { fill: #fff; stroke: #59606a; stroke-width: 1.4; stroke-linejoin: round; } .cucumber { fill: #cfe8a9; stroke: #5d8f3d; stroke-width: 2; } .seeds { stroke: #7fae55; stroke-width: 1.4; stroke-linecap: round; }
+
 /* Books */
 .card > .stepper { justify-content: center; }
 .book-goal { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; } .book-goal p { flex: 1 1 180px; } .book-goal p > * { display: block; } .book-goal strong { font-size: 1.15rem; } .goal-icon { color: var(--accent); }
@@ -484,6 +504,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
   nav .more { border: 0; border-radius: 12px; background: none; color: inherit; font-weight: 500; }
   nav .more[aria-current] { background: var(--tab); color: var(--tab-ink); font-weight: 750; }
   .brand { display: none; }
+  nav a.focus-pill { position: fixed; left: 14px; bottom: calc(100px + env(safe-area-inset-bottom)); flex: none; flex-direction: row; margin: 0; padding: 11px 16px; font-size: .95rem; box-shadow: 0 6px 18px #0005; }
+  .popups { top: calc(56px + env(safe-area-inset-top)); right: 14px; }
   .quick-add { position: fixed; right: 16px; bottom: calc(90px + env(safe-area-inset-bottom)); width: 58px; height: 58px; margin: 0; border-radius: 20px; box-shadow: 0 6px 18px #0005; }
   .quick-add span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .toast-place { bottom: calc(160px + env(safe-area-inset-bottom)); }
@@ -522,6 +544,9 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
   .hero .pad { height: 128px; } .hero .pet { width: 90px; height: 90px; }
   .pane .outside { grid-column: auto; display: flex; align-items: stretch; }
 }
+/* Every tab stays in reach on a short screen. */
+@media (min-width: 761px) and (max-height: 880px) { nav { padding-block: 14px; gap: 2px; } nav a { padding-block: 7px; } .brand { padding-bottom: 12px; } .quick-add { margin-bottom: 8px; } }
+@media (min-width: 761px) and (max-height: 700px) { nav { gap: 0; } nav a { padding-block: 4px; } }
 @media (min-width: 1280px) { .her-name { display: inline; font-size: 3.6rem; line-height: 1; } }
 @media (min-width: 761px) { .hero > div { max-width: 56%; } }
 /* Fingers need more room than a pointer. */
@@ -532,7 +557,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
 }
 @media (prefers-reduced-motion: no-preference) {
   main > * { animation: appear .22s ease-out; }
-  .toast { animation: rise .2s ease-out; }
+  .toast { animation: rise .2s ease-out; } .popup { animation: drop-in .35s cubic-bezier(.2, .9, .3, 1.2); } @keyframes drop-in { from { opacity: 0; transform: translateY(-24px); } }
   dialog { animation: rise .2s ease-out; } dialog::backdrop { animation: appear .2s ease-out; }
   .check:checked { animation: pop .3s ease-out; }
   .done { transition: color .2s; }

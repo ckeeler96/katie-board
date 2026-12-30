@@ -28,7 +28,7 @@ function Head({ eyes }: { eyes: Eyes }) {
 
 const Bow = () => <path className="ribbon" d="M50 61c-4-5-12-7-13-3s3 9 13 5c10 4 14-1 13-5s-9-2-13 3Z" />;
 
-export type Outfit = "helmet" | "shades" | "glasses" | "scarf" | "chef";
+export type Outfit = "helmet" | "shades" | "glasses" | "scarf" | "chef" | "spa";
 
 /** Drawn over Mochi once the rest of her is there. */
 const outfits: Record<Outfit, ReactNode> = {
@@ -41,6 +41,13 @@ const outfits: Record<Outfit, ReactNode> = {
   ),
   shades: <path className="dark" d="M29 30h42v3h-2c0 8-3 11-8.5 11s-8-3-8.5-9h-4c-.5 6-3 9-8.5 9S31 41 31 33h-2Z" />,
   glasses: <><circle className="rim" cx="39" cy="36" r="8.5" /><circle className="rim" cx="61" cy="36" r="8.5" /><path className="rim" d="M47.5 35q2.5-2 5 0" /></>,
+  spa: (
+    <>
+      <path className="towel" d="M25 27C24 8 34-4 50-5c16 1 26 13 25 32-15-9-35-9-50 0Z" /><path className="towel" d="M44 0c8 3 14 9 15 17-8-3-14-9-15-17Z" />
+      <circle className="cucumber" cx="39" cy="36" r="7.5" /><circle className="cucumber" cx="61" cy="36" r="7.5" />
+      <path className="seeds" d="M39 31v2M39 39v2M34 36h2M42 36h2M61 31v2M61 39v2M56 36h2M64 36h2" />
+    </>
+  ),
   scarf: <><path className="ribbon" d="M57 62l12 3-2 24-10-2Z" /><path className="ribbon" d="M27 53c12 9 34 9 46 0 3 5 2 9-2 11-12 6-30 6-42 0-4-2-5-6-2-11Z" /></>,
   chef: <><path className="hat" d="M35 17c-9-3-9-17 2-18 3-11 23-11 26 0 11 1 11 15 2 18Z" /><path className="hat" d="M35 14h30v7q-15-4-30 0Z" /></>,
 };

@@ -4,7 +4,7 @@ import { type Groceries, useGet, useSave } from "./api";
 import { BookForm } from "./Books";
 import { EventForm, blank } from "./Calendar";
 import { say } from "./toast";
-import { Dialog, DuePicker, Field, Form } from "./ui";
+import { Dialog, DuePicker, Field, Form, RemindPicker } from "./ui";
 
 const TripForm = lazy(() => import("./Travel").then((m) => ({ default: m.TripForm })));
 
@@ -50,13 +50,15 @@ export function QuickAdd({ today }: { today: string }) {
 function TodoAdd({ today, onClose }: { today: string; onClose: () => void }) {
   const [title, setTitle] = useState("");
   const [due, setDue] = useState("");
+  const [remind, setRemind] = useState("");
   const save = useSave(() => { say("To-do added"); onClose(); });
   return (
     <Dialog title="New to-do" onClose={onClose}>
       <Form submit="Add to-do" busy={save.isPending} error={save.error}
-        onSubmit={() => save.mutate({ method: "POST", path: "/todos", body: { title, due: due || null } })}>
+        onSubmit={() => save.mutate({ method: "POST", path: "/todos", body: { title, due: due || null, remind_at: remind || null } })}>
         <Field label="What"><input required autoFocus maxLength={200} autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
         <div className="field"><span>Due (optional)</span><DuePicker today={today} value={due} onChange={setDue} /></div>
+        <div className="field"><span>Remind me (optional)</span><RemindPicker day={due || today} value={remind} onChange={setRemind} /></div>
       </Form>
     </Dialog>
   );

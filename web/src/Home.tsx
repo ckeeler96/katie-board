@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
-import { type CalendarItem, type Day, type Groceries, type Habit, type Plan, type PlannedMeal, type Todo, type TravelMap, useGet } from "./api";
+import { type CalendarItem, type Care, type Day, type Groceries, type Habit, type Plan, type PlannedMeal, type Todo, type TravelMap, useGet } from "./api";
 import { ReadingList } from "./Bible";
 import { BooksCard } from "./Books";
 import { ItemDialog, ItemRow, useItemDialog } from "./Calendar";
@@ -79,6 +79,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
   const groceries = useGet<Groceries>("/groceries");
   const daily = useGet<Day>(`/daily/${today}`);
   const todos = useGet<Todo[]>("/todos");
+  const care = useGet<Care>(`/care/${today}`);
   const dialog = useItemDialog();
 
   const hour = now.getHours();
@@ -98,6 +99,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
     { n: chapters, word: "chapter", href: "#bible" },
     { n: undone("habit"), word: "habit", href: "#daily" },
     { n: undone("vitamin"), word: "vitamin", href: "#daily" },
+    { n: care.data?.steps.filter((s) => s.scheduled && !s.done).length ?? 0, word: "skin & hair step", href: "#care" },
     { n: due.filter((t) => !t.done_on).length, word: "to-do", href: "#daily" },
   ].filter((part) => part.n > 0);
   const ready = calendar.data && plans.data && daily.data && todos.data;

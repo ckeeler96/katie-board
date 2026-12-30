@@ -36,6 +36,7 @@ class Occurrence(Body):
     all_day: bool = False
     start: NaiveDatetime
     end: NaiveDatetime
+    remind: int | None = Field(None, ge=-24 * 60, le=14 * 24 * 60, description="Minutes before the start. Below zero is after it, for all-day events.")
 
     @model_validator(mode="after")
     def check_times(self):

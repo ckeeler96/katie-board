@@ -18,6 +18,7 @@ export type Occurrence = {
   all_day: boolean;
   start: string;
   end: string;
+  remind: number | null; // minutes before the start
 };
 export type EventRecord = Occurrence & { id: number; recurrence: Recurrence | null };
 type ItemBase = { id: number; title: string; start: string; end: string; all_day: boolean };
@@ -109,7 +110,7 @@ export type Habit = {
 export type HabitDay = { scheduled: boolean; done: boolean; taken: number; times: number; dose: string };
 export type Measures = { day: string; water: number; mood: number | null; energy: number | null };
 export type Day = Measures & { note: string; water_goal: number; habits: Habit[]; recent: Measures[] };
-export type Todo = { id: number; title: string; notes: string; due: string | null; done_on: string | null };
+export type Todo = { id: number; title: string; notes: string; due: string | null; done_on: string | null; remind_at: string | null };
 
 export type Forecast = {
   now: { temp: number; feels: number; humidity: number; wind: number; code: number; is_day: boolean };
@@ -130,6 +131,22 @@ export type FoundBook = { work_key: string; title: string; author: string; year:
 export type Books = {
   books: Book[]; goals: Record<number, number>;
   lookup: { enabled: boolean; waiting: number; checking: boolean; problem: "offline" | "service" | null };
+};
+
+export type Reminder = { key: string; kind: "event" | "todo"; id: number; title: string; place: string; start: string; all_day: boolean };
+export type Focus = { minutes: number; sessions: { id: number; title: string; minutes: number }[] };
+
+export type Area = "skin" | "hair";
+export type CareStep = {
+  id: number; name: string; area: Area; part: "morning" | "evening"; weekdays: number[]; product_id: number | null;
+  scheduled: boolean; done: boolean;
+};
+export type CareProduct = {
+  id: number; name: string; area: Area; status: "using" | "want" | "finished"; opened_on: string | null; notes: string;
+};
+export type Care = {
+  steps: CareStep[]; products: CareProduct[];
+  week: { day: string; special: string[]; total: number; done: number }[];
 };
 
 export type Launch = { id: string; mission: string; rocket: string; place: string; at: string; known_to: "minute" | "day" | "month" };
@@ -167,7 +184,7 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
 }
 
 /** Read data. The path doubles as its cache key. */
-export const useGet = <T,>(path: string, options: { refetchInterval?: number | ((query: Query<T, ApiError>) => number | false); enabled?: boolean; staleTime?: number } = {}) =>
+export const useGet = <T,>(path: string, options: { refetchInterval?: number | ((query: Query<T, ApiError>) => number | false); enabled?: boolean; staleTime?: number; refetchIntervalInBackground?: boolean } = {}) =>
   useQuery<T, ApiError>({ queryKey: [path], queryFn: () => api<T>("GET", path), ...options });
 
 /** What something would be like before it is saved. The last answer stays up while the next one loads. */

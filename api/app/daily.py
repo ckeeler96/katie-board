@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import Field, StringConstraints
+from pydantic import Field, NaiveDatetime, StringConstraints
 
 from . import db, undo
 from .common import Body, Text, Title, get_or_404, save_setting, setting, today
@@ -55,6 +55,7 @@ class TodoIn(Body):
     title: Title
     notes: Text = ""
     due: date | None = None
+    remind_at: NaiveDatetime | None = None
 
 
 def _scheduled(weekdays: list[int], day: date) -> bool:

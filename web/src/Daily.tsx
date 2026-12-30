@@ -1,11 +1,12 @@
-import { Annoyed, Droplet, Flame, Frown, Laugh, Meh, Pencil, Plus, Smile } from "lucide-react";
+import { Annoyed, Bell, Droplet, Flame, Frown, Laugh, Meh, Pencil, Plus, Smile } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Day, type Habit, type HabitDay, type Todo, useGet, useSave } from "./api";
-import { addDays, format, longDay, shortDay } from "./dates";
+import { addDays, clock, format, longDay, shortDay } from "./dates";
+import { FocusCard } from "./Focus";
 import { Mochi } from "./Mochi";
 import { OuraCard } from "./Oura";
 import { useLiftoff } from "./Rocket";
-import { Check, Choice, DeleteButton, Dialog, DuePicker, ErrorText, Field, Form, Ring, Stepper } from "./ui";
+import { Check, Choice, DeleteButton, Dialog, DuePicker, ErrorText, Field, Form, RemindPicker, Ring, Stepper } from "./ui";
 
 const MOODS = ["Rough", "Low", "Okay", "Good", "Great"];
 const FACES = [Frown, Annoyed, Meh, Smile, Laugh];
@@ -38,6 +39,7 @@ export function DailyPage({ today }: { today: string }) {
         </div>
         {data.data && (
           <div className="stack">
+            <FocusCard day={day} isToday={day === today} />
             <OuraCard day={day} isToday={day === today} />
             <Measures data={data.data} />
             <Note key={day} day={day} saved={data.data.note} />
@@ -437,6 +439,7 @@ export function TodoRow({ todo, today, onEdit }: { todo: Todo; today: string; on
         <span>
           <span className={done ? "done" : ""}>{todo.title}</span>
           {todo.due && (onEdit || late) && <small className={late ? "late" : ""}>{late ? `Was due ${shortDay(todo.due)}` : todo.due === today ? "Today" : shortDay(todo.due)}</small>}
+          {!done && onEdit && todo.remind_at && <small className="remind-at"><Bell size={12} aria-hidden /> {shortDay(todo.remind_at)}, {clock(todo.remind_at)}</small>}
           {todo.notes && <small>{todo.notes}</small>}
         </span>
       </label>
@@ -447,18 +450,19 @@ export function TodoRow({ todo, today, onEdit }: { todo: Todo; today: string; on
 }
 
 function TodoForm({ todo, today, onClose }: { todo: Todo; today: string; onClose: () => void }) {
-  const [form, setForm] = useState({ title: todo.title, notes: todo.notes, due: todo.due ?? "" });
+  const [form, setForm] = useState({ title: todo.title, notes: todo.notes, due: todo.due ?? "", remind_at: todo.remind_at?.slice(0, 16) ?? "" });
   const save = useSave(onClose);
   const path = `/todos/${todo.id}`;
   return (
     <Dialog title="Change to-do" onClose={onClose}>
       <Form
         submit="Save" busy={save.isPending} error={save.error}
-        onSubmit={() => save.mutate({ method: "PUT", path, body: { ...form, due: form.due || null } })}
+        onSubmit={() => save.mutate({ method: "PUT", path, body: { ...form, due: form.due || null, remind_at: form.remind_at || null } })}
         extra={<DeleteButton busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />}
       >
         <Field label="What"><input required maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
         <div className="field"><span>Due</span><DuePicker today={today} value={form.due} onChange={(due) => setForm({ ...form, due })} /><small>Shows on Home and the calendar</small></div>
+        <div className="field"><span>Remind me</span><RemindPicker day={form.due || today} value={form.remind_at} onChange={(remind_at) => setForm({ ...form, remind_at })} /></div>
         <Field label="Notes"><textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
       </Form>
     </Dialog>

@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { type ApiError, useSave } from "./api";
-import { addDays } from "./dates";
+import { addDays, toDay } from "./dates";
 import { hearts } from "./hearts";
 import { say, Toast } from "./toast";
 
@@ -174,6 +174,25 @@ export function Few<T>(props: { items: T[]; show?: number; row: (item: T) => Rea
       )}
     </>
   );
+}
+
+/** An optional time to be reminded. The box only appears once it holds a time, for the same reason as below. */
+export function RemindPicker({ value, day, onChange }: { value: string; day: string; onChange: (value: string) => void }) {
+  return (
+    <div className="due" role="group" aria-label="Reminder (optional)">
+      <button type="button" className="bubble" aria-pressed={!value} onClick={() => onChange("")}>No reminder</button>
+      <button type="button" className="bubble" aria-pressed={!!value} onClick={() => onChange(value || nextTime(day))}>At a time</button>
+      {value && <input type="datetime-local" required className="when" aria-label="Remind me at" value={value} onChange={(e) => onChange(e.target.value)} />}
+    </div>
+  );
+}
+
+/** Nine in the morning on a coming day; for today, the next full hour. */
+function nextTime(day: string) {
+  const now = new Date();
+  if (day > toDay(now)) return `${day}T09:00`;
+  now.setHours(now.getHours() + 1, 0);
+  return `${toDay(now)}T${String(now.getHours()).padStart(2, "0")}:00`;
 }
 
 /**
