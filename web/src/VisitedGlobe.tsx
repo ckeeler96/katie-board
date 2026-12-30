@@ -66,7 +66,7 @@ export function VisitedGlobe({ map, onPin }: { map: TravelMap; onPin: () => void
     const off = status(code) === as;
     const mark: Mark = !off ? as : code in fromTrips ? "no" : null; // "no" keeps a trip from filling it in again
     setMarked((now) => ({ ...now, [code]: mark }));
-    setLast(`${nameOf(code)}${off ? " taken off" : as === "been" ? ": been there" : ": want to go"}`);
+    setLast(`${nameOf(code)}${off ? " removed from your map" : as === "been" ? ": been there" : ": want to go"}`);
     save.mutate({ method: "PUT", path: `/travel/visited/${code}`, body: { status: mark } }, { onSettled: () => setMarked({}) }); // only runs for the newest tap
   };
 
@@ -100,7 +100,7 @@ export function VisitedGlobe({ map, onPin }: { map: TravelMap; onPin: () => void
         <div className="world-side">
           <div>
             <h2>Where have you been?</h2>
-            <p>Spin the globe and tap a state or country. Tap it again to take it off.</p>
+            <p>Spin the globe and tap a state or country. Tap it again to remove it.</p>
           </div>
           <p className="tapped" role="status">{last || "Places from your trips are already filled in."}</p>
           <ErrorText error={save.error} />
