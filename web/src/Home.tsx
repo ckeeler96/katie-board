@@ -8,11 +8,13 @@ import { addDays, covers, dayRange, longDay, shortDay } from "./dates";
 import { HabitRow, TodoRow } from "./Daily";
 import { capture } from "./flags";
 import { hearts } from "./hearts";
+import { HolidayScene, HolidaySky, holidayPlant } from "./Holiday";
 import { mealDetail, openMealsAt, slots } from "./Meals";
 import { Mochi } from "./Mochi";
 import { OuraLine } from "./Oura";
 import { Concorde, LaunchCard, LaunchPad, useLiftoff } from "./Rocket";
 import { useTabs } from "./tabs";
+import { useHoliday } from "./theme";
 import { isChicken, Sandwich } from "./Treats";
 import { ErrorText, Few } from "./ui";
 import { useFalling, WeatherCard, WeatherGlance } from "./Weather";
@@ -58,7 +60,9 @@ function catchInSky(e: MouseEvent<HTMLElement>) {
 const isNight = (now: Date) => now.getHours() < 6 || now.getHours() >= 21;
 
 /** The sun crosses the tulip field from 6 am to 9 pm; the moon and stars are out the rest of the time. */
-function Sky({ now, falling }: { now: Date; falling?: "rain" | "snow" }) {
+function Sky({ now, falling: weather }: { now: Date; falling?: "rain" | "snow" }) {
+  const holiday = useHoliday();
+  const falling = weather || (holiday === "christmas" ? "snow" : undefined);
   const hour = now.getHours() + now.getMinutes() / 60;
   const day = (hour - 6) / 15;
   const isDay = !isNight(now);
@@ -68,20 +72,21 @@ function Sky({ now, falling }: { now: Date; falling?: "rain" | "snow" }) {
   return (
     <svg className={isDay ? "sky" : "sky night"} viewBox="0 0 400 150" preserveAspectRatio="xMidYMax slice" aria-hidden>
       <g className="heavens">
-      <circle className="glow" cx={x} cy={y} r="30" />
-      <circle className="orb" cx={x} cy={y} r="19" />
+      {!(holiday === "easter" && isDay) && <><circle className="glow" cx={x} cy={y} r="30" /><circle className="orb" cx={x} cy={y} r="19" /></>}
       {isDay
         ? <><Cloud x={120} y={26} size={1} /><Cloud x={300} y={52} size={0.75} /></>
         : [[110, 30], [170, 52], [235, 18], [290, 60], [345, 28], [380, 62]].map(([cx, cy]) => (
             <path key={cx} className="star" transform={`translate(${cx} ${cy})`} d="M0-6Q1-1 6 0 1 1 0 6-1 1-6 0-1-1 0-6Z" />
           ))}
       </g>
+      {holiday && <HolidaySky holiday={holiday} isDay={isDay} />}
       <path className="hill-back" d="M0 112C60 82 118 88 176 106s128 20 224-18v64H0z" />
       <path className="hill-front" d="M0 130c70-20 132-8 200 2s136 0 200-18v38H0z" />
       {falling && Array.from({ length: 34 }, (_, i) => [(i * 53) % 400, (i * 37) % 128]).map(([x, y]) => falling === "rain"
         ? <path key={x} className="drop" d={`M${x} ${y}l-3 9`} />
         : <circle key={x} className="flake" cx={x} cy={y} r={1.6 + (x % 3) * 0.5} />)}
-      {TULIPS.map((tulip) => <Tulip key={tulip.x} {...tulip} />)}
+      {holiday && <HolidayScene holiday={holiday} />}
+      {TULIPS.map((tulip, i) => (holiday && holidayPlant(holiday, tulip, i)) || <Tulip key={tulip.x} {...tulip} />)}
     </svg>
   );
 }
