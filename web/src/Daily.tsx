@@ -1,6 +1,6 @@
 import { Annoyed, Bell, Droplet, Flame, Frown, Laugh, Meh, Pencil, Plus, Smile } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type Day, type Habit, type HabitDay, type Todo, useGet, useSave } from "./api";
+import { type Day, type Habit, type HabitDay, type Project, type Todo, useGet, useSave } from "./api";
 import { addDays, clock, format, longDay, shortDay } from "./dates";
 import { FocusCard } from "./Focus";
 import { Mochi } from "./Mochi";
@@ -449,19 +449,31 @@ export function TodoRow({ todo, today, onEdit }: { todo: Todo; today: string; on
   );
 }
 
-function TodoForm({ todo, today, onClose }: { todo: Todo; today: string; onClose: () => void }) {
-  const [form, setForm] = useState({ title: todo.title, notes: todo.notes, due: todo.due ?? "", remind_at: todo.remind_at?.slice(0, 16) ?? "" });
+/** Changes a to-do, or adds one when it has no id yet. */
+export function TodoForm({ todo, today, onClose }: { todo: Partial<Todo>; today: string; onClose: () => void }) {
+  const [form, setForm] = useState({
+    title: todo.title ?? "", notes: todo.notes ?? "", due: todo.due ?? "", remind_at: todo.remind_at?.slice(0, 16) ?? "", project_id: todo.project_id ?? null,
+  });
+  const projects = useGet<Project[]>("/projects").data?.filter((p) => p.status !== "finished" || p.id === todo.project_id) ?? [];
   const save = useSave(onClose);
-  const path = `/todos/${todo.id}`;
+  const path = todo.id ? `/todos/${todo.id}` : "/todos";
   return (
-    <Dialog title="Change to-do" onClose={onClose}>
+    <Dialog title={todo.id ? "Change to-do" : "New to-do"} onClose={onClose}>
       <Form
         submit="Save" busy={save.isPending} error={save.error}
-        onSubmit={() => save.mutate({ method: "PUT", path, body: { ...form, due: form.due || null, remind_at: form.remind_at || null } })}
-        extra={<DeleteButton busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />}
+        onSubmit={() => save.mutate({ method: todo.id ? "PUT" : "POST", path, body: { ...form, due: form.due || null, remind_at: form.remind_at || null } })}
+        extra={todo.id && <DeleteButton busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />}
       >
         <Field label="What"><input required maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
         <div className="field"><span>Due</span><DuePicker today={today} value={form.due} onChange={(due) => setForm({ ...form, due })} /><small>Shows on Home and the calendar</small></div>
+        {projects.length > 0 && (
+          <Field label="Project">
+            <select value={form.project_id ?? ""} onChange={(e) => setForm({ ...form, project_id: Number(e.target.value) || null })}>
+              <option value="">None</option>
+              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </Field>
+        )}
         <div className="field"><span>Remind me</span><RemindPicker day={form.due || today} value={form.remind_at} onChange={(remind_at) => setForm({ ...form, remind_at })} /></div>
         <Field label="Notes"><textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
       </Form>

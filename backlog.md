@@ -11,13 +11,13 @@ Vitamin doses, Oura ring, Road trips, Weather, Books, Reminders, Focus timer, Sk
 
 ## Next: planning and goals
 
-- [ ] Weekly planner with dragging between days
-- [ ] Year overview
-- [ ] Goals with photos
-- [ ] Vision boards
-- [ ] Challenges with streaks, such as 75 Hard or 30 days of reading
-- [ ] Projects
-- [ ] Year-end recap film ("2027 Wrapped")
+- [x] Weekly planner with dragging between days
+- [x] Year overview
+- [x] Goals with photos
+- [x] Vision boards
+- [x] Challenges with streaks, such as 75 Hard or 30 days of reading
+- [x] Projects
+- [x] Year-end recap film ("2027 Wrapped")
 
 ## Later
 

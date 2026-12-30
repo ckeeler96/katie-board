@@ -2,7 +2,7 @@
 
 A private, self-hosted life dashboard. It runs on a Mac in Docker and is used from a web browser.
 
-**Ready now:** Home, Daily, Calendar, Weather, Bible, Books, Skin & Hair, Meals (with groceries) and Travel.
+**Ready now:** Home, Daily, Calendar, Planner, Goals, Weather, Bible, Books, Skin & Hair, Meals (with groceries) and Travel.
 **Still to come:** see [backlog.md](backlog.md).
 
 ## Start it (Mac, Apple Silicon or Intel)
@@ -100,6 +100,10 @@ docker compose up -d
 - **Reminders** – for events and to-dos, with snooze. They pop up on the board, and as Mac notifications once allowed
   in Settings. The board has to be open in a tab or window; nothing is sent through an outside service.
 - **Focus timer** – on Daily, keeps running on every page, and adds up the day's focus time.
+- **Planner** – a week of to-dos to drag between days, the whole year on one page, and projects that group to-dos.
+  "Wrapped" plays the year back as a short film, counted from what is on the board.
+- **Goals** – goals with steps or a number to reach and a photo, challenges with a streak (75 Hard, 30 days of
+  reading, or your own), and vision boards. Photos are made smaller and kept in the board's own data.
 - **Skin & Hair** – morning and evening routines for each day of the week, and a product list.
 - **Calendar** – month and week views; one-time, all-day and repeating events; drag an event to move it, or
   change or cancel a single date of a series. Bible readings and SpaceX launches can be hidden.

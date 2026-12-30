@@ -8,7 +8,7 @@ export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matche
 const HEART = "M0 4C-5 0-5-4-2.5-4-1-4 0-3 0-2 0-3 1-4 2.5-4 5-4 5 0 0 4Z";
 
 /** A slim two-stage rocket. The top half leaves for space; the booster comes home. */
-function Falcon() {
+export function Falcon() {
   return (
     <svg viewBox="0 0 40 150" aria-hidden>
       <g className="top-stage">

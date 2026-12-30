@@ -1,6 +1,6 @@
 """Habits, vitamins, water, mood, energy, a note for each day, and to-dos."""
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException
@@ -56,6 +56,11 @@ class TodoIn(Body):
     notes: Text = ""
     due: date | None = None
     remind_at: NaiveDatetime | None = None
+    project_id: int | None = None
+
+
+class TodoMove(Body):
+    due: date | None = Field(description="null: not planned for any day")
 
 
 def _scheduled(weekdays: list[int], day: date) -> bool:
@@ -225,9 +230,15 @@ def list_todos():
         return [dict(r) for r in still_open + done]
 
 
+def _check_project(conn, body: TodoIn) -> None:
+    if body.project_id is not None:
+        get_or_404(conn, "projects", body.project_id)
+
+
 @router.post("/todos", status_code=201)
 def create_todo(body: TodoIn):
     with db.tx() as conn:
+        _check_project(conn, body)
         return dict(get_or_404(conn, "todos", db.insert(conn, "todos", body.model_dump(mode="json"))))
 
 
@@ -235,8 +246,23 @@ def create_todo(body: TodoIn):
 def replace_todo(todo_id: int, body: TodoIn):
     with db.tx() as conn:
         get_or_404(conn, "todos", todo_id)
+        _check_project(conn, body)
         db.update(conn, "todos", todo_id, body.model_dump(mode="json"))
         return dict(get_or_404(conn, "todos", todo_id))
+
+
+@router.post("/todos/{todo_id}/move")
+def move_todo(todo_id: int, body: TodoMove):
+    """Planned for another day. A reminder moves along with it."""
+    with db.tx() as conn:
+        old = get_or_404(conn, "todos", todo_id)
+        values = {"due": body.due and body.due.isoformat()}
+        if old["remind_at"] and old["due"] and body.due:
+            shift = body.due - date.fromisoformat(old["due"])
+            values["remind_at"] = (datetime.fromisoformat(old["remind_at"]) + shift).isoformat()
+        db.update(conn, "todos", todo_id, values)
+        where = f"to {body.due:%a, %b} {body.due.day}" if body.due else "off the week"
+        return undo.changed(conn, "todos", todo_id, {k: old[k] for k in values}, f"Moved “{old['title']}” {where}")
 
 
 @router.post("/todos/{todo_id}/done")

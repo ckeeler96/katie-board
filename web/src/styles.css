@@ -403,6 +403,41 @@ nav a.focus-pill { justify-content: center; gap: 8px; margin: -4px 0 10px; paddi
 .waiting { display: flex; gap: 10px; align-items: start; background: var(--warm); border-radius: 16px; padding: 12px 16px; } .waiting svg { flex: none; margin-top: 3px; }
 .reading-now { font-weight: 550; overflow-wrap: anywhere; }
 
+/* Planner */
+.planner { grid-auto-rows: 1fr; align-items: stretch; } .planner .card { min-height: 230px; gap: 6px; } .planner header { margin-bottom: 2px; }
+.planner .card.over, .unplanned.over { border-color: var(--accent); background: var(--tint); } .unplanned { border: 2px solid transparent; }
+.plan-line { margin: 0; padding: 5px 8px; border-left: 3px solid var(--event); font-size: .9rem; overflow-wrap: anywhere; } .plan-line small { display: block; } .plan-line.trip { border-color: var(--trip); } .plan-line.flight { border-color: var(--flight); } .plan-line.drive { border-color: var(--drive); }
+.todo-card { display: flex; align-items: center; gap: 4px; } .todo-card > button { flex: 1; min-width: 0; min-height: 40px; padding: 6px 4px; border: 0; background: none; text-align: left; font-weight: 550; overflow-wrap: anywhere; } .todo-card small { display: block; font-weight: 400; }
+:is(.planner, .unplanned) .todo-card { padding-left: 6px; border-radius: 12px; background: var(--tint); cursor: grab; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .card.over .todo-card { background: var(--card); }
+.planner .check { width: 22px; height: 22px; } .todo-card.dragging { position: relative; z-index: 3; box-shadow: 0 8px 22px #0004; cursor: grabbing; } .card:has(.dragging) { position: relative; z-index: 2; }
+.todo-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.year { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; align-items: start; } .year .card { padding: 16px; gap: 8px; border: 2px solid transparent; } .year .card[aria-current] { border-color: var(--accent); }
+.month-name { padding: 6px 0; border: 0; background: none; text-align: left; } .month-name h3 { margin: 0; } .month-name:hover { text-decoration: underline; }
+.tiny-month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: .78rem; color: var(--muted); } .tiny-month span { display: grid; place-items: center; height: 25px; border-radius: 8px; }
+.tiny-month .busy { background: var(--tint); color: var(--ink); font-weight: 700; } .tiny-month .away { background: var(--trip); color: #fff; font-weight: 700; } .tiny-month [data-today] { box-shadow: 0 0 0 2px var(--accent); }
+.year-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .92rem; } .year-list li { display: flex; gap: 4px; } .year-list span { overflow-wrap: anywhere; min-width: 0; } .dot.goal { background: var(--star); } .dot.todo { background: var(--todo); }
+.project-grid, .goal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 20px; align-items: start; } details .project-grid { margin-top: 14px; }
+:is(.project-grid, .goal-grid) .ring { width: 72px; } .notes-text { white-space: pre-wrap; overflow-wrap: anywhere; } .card-head h2 { overflow-wrap: anywhere; }
+
+/* Goals */
+.goal { overflow: hidden; } .goal-photo { width: calc(100% + 44px); max-width: none; height: 190px; margin: -22px -22px 0; object-fit: cover; }
+.goal-step { display: flex; align-items: center; } .goal-step label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 0; cursor: pointer; font-weight: 550; overflow-wrap: anywhere; }
+.picture-button { position: relative; cursor: pointer; } .picture-button input { position: absolute; inset: 0; width: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; } .picture-button:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.challenge-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px; } .challenge-days button { height: 40px; padding: 0; border: 0; border-radius: 12px; background: var(--tint); font-weight: 600; font-size: .9rem; }
+.challenge-days .part { box-shadow: inset 0 0 0 2px var(--edge); } .challenge-days .won { background: var(--accent); color: var(--on-accent); } .challenge-days :disabled { opacity: .55; } .challenge-days [aria-pressed="true"] { outline: 3px solid var(--edge); outline-offset: 1px; }
+.pins { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.pin { display: grid; aspect-ratio: 4 / 5; padding: 0; border: 0; border-radius: 18px; overflow: hidden; background: var(--tint); text-align: left; box-shadow: 0 3px 12px var(--shadow); } .pin > * { grid-area: 1 / 1; min-width: 0; min-height: 0; } .pin img { width: 100%; height: 100%; object-fit: cover; }
+.pin span { align-self: end; max-height: 100%; overflow: hidden; padding: 28px 14px 12px; color: #fff; background: linear-gradient(#0000, #000000c4 55%); white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 650; }
+.pin.words { background: var(--tint); } .pin.words.tone-2 { background: var(--warm); } .pin.words span { align-self: center; padding: 18px; color: var(--ink); background: none; text-align: center; font: 400 1.35rem/1.35 var(--heading); } .pin:hover { filter: brightness(.96); }
+.pin-full { display: block; max-width: 100%; max-height: 46dvh; margin: 0 auto 14px; border-radius: 16px; }
+.film { position: relative; overflow: hidden; display: grid; grid-template-rows: auto 1fr auto; height: min(560px, 68dvh); margin-top: 12px; padding: 16px; border-radius: 22px; color: #fff; background: linear-gradient(160deg, #a81d56, #5c1533); transition: background-color .4s; }
+.film-1 { background: linear-gradient(160deg, #65369f, #2f1a55); } .film-2 { background: linear-gradient(160deg, #a3561a, #6d1f3b); } .film-3 { background: linear-gradient(160deg, #2c6a8f, #2c194f); }
+.film-bars { display: flex; gap: 4px; } .film-bars i { flex: 1; height: 4px; border-radius: 4px; background: #ffffff45; overflow: hidden; } .film-bars .seen { background: #fff; } .film-bars .now::before { content: ""; display: block; height: 100%; background: #fff; animation: film-bar 6s linear; } @keyframes film-bar { from { width: 0; } to { width: 100%; } }
+.scene { display: grid; align-content: center; justify-items: center; gap: 10px; text-align: center; min-height: 0; } .scene strong { font: 400 clamp(3.6rem, 16vw, 6.4rem)/1 var(--heading); } .scene p { margin: 0; font-size: 1.35rem; font-weight: 600; } .more-line { max-width: 34ch; } .more-line span { display: block; margin-top: 6px; } .scene > svg { height: 130px; } .scene .pet { width: 150px; }
+.film-controls { display: flex; align-items: center; justify-content: center; gap: 14px; } .film-controls .icon-button { width: 46px; height: 46px; color: #fff; } .film-controls .icon-button:hover { background: #ffffff2b; } .film-controls :disabled { opacity: .35; } .film :focus-visible { outline-color: #fff; }
+.film-launch { position: absolute; right: 9%; bottom: 80px; } .film-launch svg { height: 150px; }
+@media (prefers-reduced-motion: no-preference) { .scene > * { animation: scene-in .6s both ease-out; } .scene > :nth-child(2) { animation-delay: .25s; } .scene > :nth-child(3) { animation-delay: .8s; } @keyframes scene-in { from { opacity: 0; transform: translateY(18px); } } .scene > .film-launch { animation: film-launch 3.6s .6s ease-in forwards; } @keyframes film-launch { to { transform: translateY(-820px); } } }
+
 /* Meals */
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; align-items: start; }
 .week .card { padding: 14px 10px; gap: 10px; border-radius: 16px; border: 2px solid transparent; }
@@ -547,7 +582,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
   .ring { width: 88px; }
   .streak { width: 100%; }
   .world { padding: 18px; }
-  .week .card { padding: 14px 16px; }
+  .week .card { padding: 14px 16px; } .planner .card { min-height: 0; } .planner { grid-auto-rows: auto; } .goal-photo { width: calc(100% + 36px); margin: -18px -18px 0; } .board-head { flex-wrap: wrap; } .board-head h2 { flex-basis: 100%; } .pins { grid-template-columns: repeat(2, minmax(0, 1fr)); } .card-head:has(.streak) { flex-wrap: wrap; } .card-head:has(.streak) .grow { flex: 1 1 130px; }
   .month { gap: 3px; } .month b { padding: 0; text-align: center; font-size: .78rem; }
   .cell { min-height: 58px; padding: 3px; flex-flow: row wrap; justify-content: center; align-content: start; border-radius: 10px; }
   .cell .number { width: 100%; height: 26px; }

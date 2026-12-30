@@ -112,7 +112,29 @@ export type Habit = {
 export type HabitDay = { scheduled: boolean; done: boolean; taken: number; times: number; dose: string };
 export type Measures = { day: string; water: number; mood: number | null; energy: number | null };
 export type Day = Measures & { note: string; water_goal: number; habits: Habit[]; recent: Measures[] };
-export type Todo = { id: number; title: string; notes: string; due: string | null; done_on: string | null; remind_at: string | null };
+export type Todo = { id: number; title: string; notes: string; due: string | null; done_on: string | null; remind_at: string | null; project_id: number | null };
+export type Project = { id: number; name: string; notes: string; status: "active" | "paused" | "finished"; due: string | null; todos: Todo[]; done: number; total: number };
+export type GoalArea = "faith" | "health" | "people" | "home" | "work" | "learning" | "fun";
+export type Goal = {
+  id: number; title: string; area: GoalArea; why: string; due: string | null; target: number | null; current: number; unit: string; done_on: string | null;
+  photo: number | null; // changes with every new photo
+  steps: { id: number; title: string; done: boolean }[];
+  share: number | null; // how far along, 0 to 1; null while there is nothing to measure
+};
+export type VisionBoard = { id: number; name: string; pins: { id: number; text: string; has_image: boolean }[] };
+export type Challenge = {
+  id: number; name: string; start: string; days: number; tasks: { id: number; name: string }[];
+  log: { day: string; ticked: number[]; done: boolean }[]; done: number; streak: number; missed: string[]; finished: boolean; over: boolean;
+};
+export type RecapYear = {
+  year: number; so_far: boolean; events: number; todos: number; goals: string[]; focus_minutes: number; notes: number; great_days: number;
+  books: { count: number; goal: number | null; favorites: { title: string; author: string; rating: number }[] };
+  chapters: { count: number; most: string | null };
+  habits: { done: number; best: { name: string; days: number } | null };
+  water: { glasses: number; gallons: number };
+  meals: { home: number; most: { title: string; times: number } | null };
+  travel: { trips: string[]; flights: number; miles_flown: number; miles_driven: number; countries: string[] };
+};
 
 export type Forecast = {
   now: { temp: number; feels: number; humidity: number; wind: number; code: number; is_day: boolean };

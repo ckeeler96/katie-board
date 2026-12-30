@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { BookOpen, CalendarDays, CircleDot, CloudSun, Ellipsis, House, LibraryBig, ListChecks, Plane, Settings as Gear, Sparkles, Utensils } from "lucide-react";
+import { BookOpen, CalendarDays, CalendarRange, CircleDot, CloudSun, Ellipsis, House, LibraryBig, ListChecks, Plane, Settings as Gear, Sparkles, Target, Utensils } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { type OuraStatus, type Settings, useGet, useSave } from "./api";
 import { BiblePage } from "./Bible";
@@ -8,10 +8,12 @@ import { CalendarPage } from "./Calendar";
 import { CarePage } from "./Care";
 import { DailyPage } from "./Daily";
 import { FocusPill } from "./Focus";
+import { GoalsPage } from "./Goals";
 import { HomePage } from "./Home";
 import { MealsPage } from "./Meals";
 import { MochiPeeking } from "./Mochi";
 import { OuraPage } from "./Oura";
+import { PlannerPage } from "./Planner";
 import { QuickAdd } from "./QuickAdd";
 import { Reminders } from "./Reminders";
 import { SettingsPage } from "./SettingsPage";
@@ -26,6 +28,8 @@ const pages = [
   { id: "daily", name: "Daily", icon: ListChecks },
   { id: "oura", name: "Oura", icon: CircleDot },
   { id: "calendar", name: "Calendar", icon: CalendarDays },
+  { id: "planner", name: "Planner", icon: CalendarRange },
+  { id: "goals", name: "Goals", icon: Target },
   { id: "weather", name: "Weather", icon: CloudSun },
   { id: "bible", name: "Bible", icon: BookOpen },
   { id: "books", name: "Books", icon: LibraryBig },
@@ -36,7 +40,7 @@ const pages = [
 ];
 
 /** A phone has no room for every tab, so these sit behind More there. */
-const underMore = ["oura", "weather", "books", "care", "travel", "settings"];
+const underMore = ["oura", "planner", "goals", "weather", "books", "care", "travel", "settings"];
 
 const pageFromHash = () => {
   if (location.pathname === "/oura") return "settings"; // coming back from Oura's sign-in
@@ -126,6 +130,8 @@ export function App() {
         {page === "daily" && <DailyPage today={today} />}
         {page === "oura" && <OuraPage today={today} />}
         {page === "calendar" && <CalendarPage today={today} />}
+        {page === "planner" && <PlannerPage today={today} />}
+        {page === "goals" && <GoalsPage today={today} />}
         {page === "weather" && <WeatherPage />}
         {page === "books" && <BooksPage today={today} />}
         {page === "care" && <CarePage today={today} />}

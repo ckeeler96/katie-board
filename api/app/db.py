@@ -236,6 +236,56 @@ MIGRATIONS = [
     """
     ALTER TABLE bible_plans ADD COLUMN picked TEXT;
     """,
+    """
+    CREATE TABLE projects (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        notes TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('active', 'paused', 'finished')),
+        due TEXT
+    );
+    ALTER TABLE todos ADD COLUMN project_id INTEGER REFERENCES projects (id) ON DELETE SET NULL;
+
+    CREATE TABLE goals (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        area TEXT NOT NULL,
+        why TEXT NOT NULL,
+        due TEXT,
+        target REAL, current REAL NOT NULL, unit TEXT NOT NULL,
+        done_on TEXT
+    );
+    CREATE TABLE goal_steps (
+        id INTEGER PRIMARY KEY,
+        goal_id INTEGER NOT NULL REFERENCES goals (id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        done INTEGER NOT NULL
+    );
+    CREATE TABLE goal_photos (
+        goal_id INTEGER PRIMARY KEY REFERENCES goals (id) ON DELETE CASCADE,
+        version INTEGER NOT NULL,
+        image TEXT NOT NULL
+    );
+    CREATE TABLE vision_boards (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+    CREATE TABLE board_pins (
+        id INTEGER PRIMARY KEY,
+        vision_board_id INTEGER NOT NULL REFERENCES vision_boards (id) ON DELETE CASCADE,
+        text TEXT NOT NULL,
+        image TEXT,
+        position INTEGER NOT NULL
+    );
+    CREATE TABLE challenges (id INTEGER PRIMARY KEY, name TEXT NOT NULL, start TEXT NOT NULL, days INTEGER NOT NULL);
+    CREATE TABLE challenge_tasks (
+        id INTEGER PRIMARY KEY,
+        challenge_id INTEGER NOT NULL REFERENCES challenges (id) ON DELETE CASCADE,
+        name TEXT NOT NULL
+    );
+    CREATE TABLE challenge_log (
+        task_id INTEGER NOT NULL REFERENCES challenge_tasks (id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        PRIMARY KEY (task_id, day)
+    );
+    """,
 ]
 
 
