@@ -116,6 +116,26 @@ def test_places_and_map(api, clock):
     assert [p["name"] for p in api.get("/api/travel/places").json()] == ["Paris"]
 
 
+def test_marking_countries_and_states_on_the_map(api):
+    mark = lambda code, status: api.put(f"/api/travel/visited/{code}", json={"status": status}).status_code
+    get = lambda: api.get("/api/travel/map").json()
+    api.post("/api/travel/places", json={"name": "Paris", "country": "FR", "lat": 48.9, "lon": 2.4, "status": "been"})
+    assert (mark("IT", "planned"), mark("US-12", "planned"), mark("US-06", "been")) == (204, 204, 204)
+    m = get()
+    assert m["countries"] == {"FR": "been", "IT": "planned", "US": "been"}
+    assert m["visited"] == {"IT": "planned", "US-06": "been", "US-12": "planned"}
+    assert m["totals"]["countries_been"] == 2
+    assert m["from_trips"] == {"FR": "been"}
+    mark("FR", "no")  # a layover
+    mark("IT", "been")
+    mark("US-06", None)
+    assert get()["countries"] == {"IT": "been", "US": "planned"}
+    mark("FR", None)
+    assert get()["countries"]["FR"] == "been"
+    assert [mark(c, "been") for c in ("US-03", "US-72", "fr", "USA", "US-1")] == [404, 404, 422, 422, 422]
+    assert mark("IT", "maybe") == 422 and api.put("/api/travel/visited/IT", json={}).status_code == 422
+
+
 def test_edit_flight_and_place(api):
     api.post("/api/travel/flights", json=FLIGHT)
     assert api.put("/api/travel/flights/1", json=FLIGHT | {"callsign": "ual9"}).json()["callsign"] == "UAL9"

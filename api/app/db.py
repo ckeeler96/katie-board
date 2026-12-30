@@ -286,6 +286,9 @@ MIGRATIONS = [
         PRIMARY KEY (task_id, day)
     );
     """,
+    """
+    CREATE TABLE visited (code TEXT PRIMARY KEY, status TEXT NOT NULL CHECK (status IN ('been', 'planned', 'no')));
+    """,
 ]
 
 

@@ -479,6 +479,13 @@ nav a.focus-pill { justify-content: center; gap: 8px; margin: -4px 0 10px; paddi
 .globe canvas:active { cursor: grabbing; }
 .globe figcaption { display: flex; align-items: center; gap: 6px; min-height: 40px; text-align: center; }
 .globe-controls { display: flex; gap: 14px; }
+/* My map */
+.my-map .globe-controls { align-items: center; gap: 6px; }
+.tapped { min-height: 1.6em; font-weight: 650; }
+.my-map canvas { touch-action: none; cursor: pointer; } .my-map .tabs { background: #ffffff24; } .my-map .tabs [aria-pressed="true"] { background: #fff; color: #45182c; } .my-map .tabs i { display: inline-block; width: 12px; height: 12px; margin-right: 7px; border-radius: 50%; border: 1.5px solid #0005; }
+.my-map .tabs .been, .place-chip .been { background: var(--been); } .my-map .tabs .planned, .place-chip .planned { background: var(--planned); }
+.places-card h3 { margin: 6px 0 0; } .places-card h3 small { font-family: inherit; font-weight: 400; } .place-chip { display: inline-flex; align-items: center; gap: 7px; } .place-chip i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--ink); }
+.place-chip.on { box-shadow: inset 0 0 0 2px var(--accent); }
 .legend { display: flex; align-items: center; gap: 6px; font-size: .88rem; }
 .legend i { width: 12px; height: 12px; border-radius: 50%; } .legend i + i, .legend .planned { margin-left: 10px; }
 .legend .been { background: var(--been); } .legend .planned { background: var(--planned); }

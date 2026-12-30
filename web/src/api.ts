@@ -81,7 +81,7 @@ export type Drive = {
   about_miles: number; notes: string; status: Status;
 };
 export type TravelMap = {
-  routes: Flight[]; drives: Drive[]; places: Place[]; countries: Record<string, Status>; next_trip: Trip | null;
+  routes: Flight[]; drives: Drive[]; places: Place[]; countries: Record<string, Status>; visited: Record<string, Status | "no">; from_trips: Record<string, Status>; next_trip: Trip | null;
   totals: { flights_taken: number; km_flown: number; miles_driven: number; countries_been: number };
 };
 export type Live = {

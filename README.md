@@ -121,6 +121,8 @@ docker compose up -d
   list of stops in driving order. Lines run straight from stop to stop, and miles are an estimate
   (straight line plus a fifth) unless you type the real number, because looking up roads would send
   the route to an outside service.
+  "My map" is a globe to spin and tap: mark US states and countries as been or want to go. Trips fill it in by
+  themselves, and a place can be taken off again.
   `GET /api/travel/flights/{id}/live` gives the plane's position.
 
 **Towns and parks** come from [GeoNames](https://www.geonames.org) (CC BY 4.0), built into the app, so searching

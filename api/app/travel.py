@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 import airportsdata
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Path
 from pydantic import AfterValidator, Field, NaiveDatetime, StringConstraints, model_validator
 
 from . import airlines, db, live, towns, undo
@@ -23,6 +23,7 @@ UTC = ZoneInfo("UTC")
 # How far outside the scheduled times to look for a live position (early or delayed flights).
 # Roads bend: a drive is typically about a fifth longer than the straight line.
 ROAD_FACTOR, MILES_PER_KM = 1.2, 0.621371
+STATES = set(range(1, 57)) - {3, 7, 14, 43, 52}  # census numbers of the 50 states and DC
 LOOK_BEFORE, LOOK_AFTER = timedelta(hours=1), timedelta(hours=6)
 
 
@@ -98,6 +99,11 @@ class PlaceIn(Body):
         if (self.trip_id is None) == (self.status is None):
             raise ValueError("Give either a trip or a status (been or planned), not both")
         return self
+
+
+class VisitedIn(Body):
+    status: Literal["been", "planned", "no"] | None = Field(
+        description="no: hidden, though a trip went there, such as a layover. null: whatever her trips say")
 
 
 class Stop(Body):
@@ -423,12 +429,24 @@ def delete_place(place_id: int):
         return undo.remove(conn, "places", "id = ?", [place_id])
 
 
+@router.put("/visited/{code}", status_code=204)
+def mark_visited(code: Annotated[str, Path(pattern=r"^([A-Z]{2}|US-\d\d)$")], body: VisitedIn):
+    """A country by its two letters, or a US state by its number in the census (US-12 is Florida)."""
+    if "-" in code and int(code[3:]) not in STATES:
+        raise HTTPException(404, "Unknown place")
+    with db.tx() as conn:
+        conn.execute("DELETE FROM visited WHERE code = ?", [code])
+        if body.status:
+            db.insert(conn, "visited", {"code": code, "status": body.status})
+
+
 @router.get("/map")
 def travel_map():
     """Everything the globe needs: flight routes, drives, places, countries, the next trip and totals."""
     with db.tx(write=False) as conn:
         trips, flights = _trips(conn), _flights(conn)
         drives, places = _drives(conn), _places(conn, trips)
+        visited = {r["code"]: r["status"] for r in conn.execute("SELECT * FROM visited ORDER BY code")}
     seen = [(p["country"], p["status"]) for p in places]
     seen += [(f[end]["country"], f["status"]) for f in flights for end in ("origin", "destination")]
     seen += [(s["country"], d["status"]) for d in drives for s in d["stops"]]
@@ -436,12 +454,24 @@ def travel_map():
     for country, status in seen:
         if countries.get(country) != "been":
             countries[country] = status
+    from_trips = dict(countries)
+    # What she marked on the map herself wins over what her trips say. A state counts for its country.
+    for code, status in visited.items():
+        if "-" not in code:
+            countries.pop(code, None)
+            if status != "no":
+                countries[code] = status
+    for code, status in visited.items():
+        if "-" in code and status != "no" and countries.get("US") != "been":
+            countries["US"] = status
     flown = [f for f in flights if f["status"] == "been"]
     return {
         "routes": flights,
         "drives": drives,
         "places": places,
         "countries": countries,
+        "visited": visited,
+        "from_trips": from_trips,
         "next_trip": next((t for t in trips if t["status"] == "upcoming"), None),
         "totals": {
             "flights_taken": len(flown),

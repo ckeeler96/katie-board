@@ -6,6 +6,7 @@ import {
 } from "./api";
 import { addDays, clock, dayRange, shortDay, toDate } from "./dates";
 import { Globe } from "./Globe";
+import { VisitedGlobe } from "./VisitedGlobe";
 import { countryName, SearchField, TownField, townArea } from "./Towns";
 import { Mochi } from "./Mochi";
 import { Choice, DeleteButton, Dialog, ErrorText, Field, Form } from "./ui";
@@ -46,6 +47,7 @@ export default function TravelPage({ today }: { today: string }) {
   const live = useLive(map.data?.routes ?? []);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [shown, setShown] = useState<string>(); // what the globe is playing
+  const [view, setView] = useState<"trips" | "map">("trips");
   const [playing, setPlaying] = useState<number | null>(null); // a trip the globe is playing by itself
   const world = useRef<HTMLElement>(null);
   const only = useMemo(() => {
@@ -85,9 +87,14 @@ export default function TravelPage({ today }: { today: string }) {
     <>
       <header className="page-head">
         <h1>Travel</h1>
+        <div className="tabs">
+          <button aria-pressed={view === "trips"} onClick={() => setView("trips")}>Trips</button>
+          <button aria-pressed={view === "map"} onClick={() => setView("map")}>My map</button>
+        </div>
         <button className="button primary push" aria-haspopup="dialog" onClick={() => setEditing({ kind: "choose" })}><Plus size={18} /> Add travel</button>
       </header>
-      <section className="world" ref={world}>
+      {view === "map" && <VisitedGlobe map={map.data} onPin={() => setEditing({ kind: "place" })} />}
+      {view === "trips" && <><section className="world" ref={world}>
         <Globe map={map.data} live={live} onShow={setShown} only={only} onAll={() => setPlaying(null)} />
         <div className="world-side">
           {live.map((l) => <LiveCard key={l.flight_id} live={l} flight={routes.find((f) => f.id === l.flight_id)} />)}
@@ -124,7 +131,7 @@ export default function TravelPage({ today }: { today: string }) {
         </section>
       )}
       {past.length > 0 && <h2>Past trips</h2>}
-      <div className="trips">{past.map(card)}</div>
+      <div className="trips">{past.map(card)}</div></>}
 
       {editing?.kind === "choose" && (
         <Dialog title="Add travel" onClose={() => setEditing(null)}>

@@ -11,10 +11,10 @@ import { format } from "./dates";
 type Point = [number, number]; // longitude, latitude
 type Route = { key: string; flight?: number; points: Point[]; names: string[]; day: string; status: Status; title: string };
 
-const world = (feature(atlas, atlas.objects.countries) as GeoJSON.FeatureCollection).features
-  // A country without a number in the map data (such as Kosovo) is drawn but can't be coloured.
-  .map((shape) => ({ shape, code: shape.id ? isoCountries.numericToAlpha2(String(shape.id)) : undefined }));
-const graticule = geoGraticule10();
+export const world = (feature(atlas, atlas.objects.countries) as GeoJSON.FeatureCollection).features
+  // A country without a number in the map data (such as Somaliland) is drawn but can't be coloured.
+  .map((shape) => ({ shape, code: shape.id ? isoCountries.numericToAlpha2(String(shape.id)) : shape.properties?.name === "Kosovo" ? "XK" : undefined }));
+export const graticule = geoGraticule10();
 const stateLines = mesh(states, states.objects.states, (a, b) => a !== b);
 const HOME: Point = [-90, 32];
 const FLIGHT_MS = 7000;

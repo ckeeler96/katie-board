@@ -2,14 +2,13 @@
 
 ## Order of work
 
-1. **Planning and goals**
-2. Everything under "Later", in whatever order Katie likes
-3. **Money**, last of all
+1. Everything under "Later", in whatever order Katie likes
+2. **Money**, last of all
 
 Done: Home, Calendar, Bible, Travel, Groceries and meals, Habits, Trackers, To-dos, Daily notes,
-Vitamin doses, Oura ring, Road trips, Weather, Books, Reminders, Focus timer, Skin & Hair.
+Vitamin doses, Oura ring, Road trips, Weather, Books, Reminders, Focus timer, Skin & Hair, Planner, Goals.
 
-## Next: planning and goals
+## Planning and goals (done)
 
 - [x] Weekly planner with dragging between days
 - [x] Year overview
@@ -27,11 +26,11 @@ Vitamin doses, Oura ring, Road trips, Weather, Books, Reminders, Focus timer, Sk
 
 **Travel extras**
 - [ ] Packing and trip prep checklist
-- [ ] States visited
+- [x] States and countries visited, on a globe to spin and tap
 - [ ] Flight status such as delays, from a service like FlightAware
 
 **Around the app**
-- [ ] Search
+- [ ] Search (skipped for now: little to find until there's a year of notes)
 - [x] Notifications on the Mac (phones would need https)
 - [x] Dark mode, following the device
 - [x] Quick-add button
