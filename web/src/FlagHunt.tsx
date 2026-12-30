@@ -35,11 +35,14 @@ const rank = (b: FlagBoard) => (b.complete ? "Root Cat" : b.found >= 10 ? "Purr-
 
 /** Not in the menu. Five quick pets get you here. */
 export function FlagsPage({ name }: { name: string }) {
-  const { data, error } = useGet<FlagBoard>("/flags");
+  const { data, error, isFetching } = useGet<FlagBoard>("/flags");
   const [up, setUp] = useState(false);
   const complete = data?.complete;
   useEffect(() => { if (complete && !still()) setUp(true); }, [complete]);
-  if (!data) return <ErrorText error={error} />;
+  // Nobody hears about the hunt before the first flag, not even by guessing the address.
+  const early = data?.found === 0;
+  useEffect(() => { if (early && !isFetching) location.replace("#home"); }, [early, isFetching]);
+  if (!data || early) return <ErrorText error={error} />;
   return (
     <>
       <section className="terminal">
