@@ -1,7 +1,7 @@
 import { keepPreviousData, type Query, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { say } from "./toast";
 
-export type Settings = { display_name: string; timezone: string; today: string };
+export type Settings = { display_name: string; timezone: string; today: string; hidden: string[]; welcome: boolean };
 
 export type Recurrence = {
   freq: "daily" | "weekly" | "monthly" | "yearly";
@@ -199,7 +199,7 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, "Can't reach the board. Check that Docker Desktop is running on the Mac.");
+    throw new ApiError(0, "Can't reach the board. Check that Docker Desktop or OrbStack is running on the Mac.");
   }
   if (response.ok) return response.status === 204 ? (undefined as T) : response.json();
   const detail = await response.json().then((b) => b.detail, () => null);

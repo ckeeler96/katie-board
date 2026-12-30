@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from datetime import date, datetime
 from typing import Annotated
@@ -23,6 +24,11 @@ def setting(conn, key: str) -> str | None:
 
 def save_setting(conn, key: str, value: str | None) -> None:
     conn.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", [key, value])
+
+
+def hidden_tabs(conn) -> list[str]:
+    """Tabs switched off in Settings. What's in them is kept, just not shown or updated."""
+    return json.loads(setting(conn, "hidden_tabs") or "[]")
 
 
 def utcnow() -> datetime:

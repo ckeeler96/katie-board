@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import Field, NaiveDatetime, StringConstraints, model_validator
 
 from . import bible, daily, db, travel, undo
-from .common import Body, Text, Title, get_or_404
+from .common import Body, Text, Title, get_or_404, hidden_tabs
 
 router = APIRouter(prefix="/api", tags=["calendar"])
 FREQ = {"daily": rrule.DAILY, "weekly": rrule.WEEKLY, "monthly": rrule.MONTHLY, "yearly": rrule.YEARLY}
@@ -148,8 +148,13 @@ def calendar(first: Annotated[date, Query(alias="from")], last: Annotated[date, 
     if first.year < 1900 or last.year > 2200:
         raise HTTPException(422, "Dates must be between 1900 and 2200")
     with db.tx(write=False) as conn:
-        items = expand(conn, first, last) + travel.calendar_items(conn, first, last)
-        items += bible.calendar_items(conn, first, last) + daily.calendar_items(conn, first, last)
+        items, hidden = expand(conn, first, last), hidden_tabs(conn)
+        if "travel" not in hidden:
+            items += travel.calendar_items(conn, first, last)
+        if "bible" not in hidden:
+            items += bible.calendar_items(conn, first, last)
+        if not {"daily", "planner"} <= set(hidden):  # either one shows to-dos
+            items += daily.calendar_items(conn, first, last)
     return sorted(items, key=lambda i: (i["start"], not i["all_day"], i["title"]))
 
 

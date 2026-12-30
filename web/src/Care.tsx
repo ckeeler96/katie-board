@@ -6,6 +6,7 @@ import { useState } from "react";
 import { type Area, type Care, type CareProduct, type CareStep, useGet, useSave } from "./api";
 import { addDays, format, shortDay, toDay } from "./dates";
 import { Mochi } from "./Mochi";
+import { useTabs } from "./tabs";
 import { say } from "./toast";
 import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form, Stepper } from "./ui";
 
@@ -235,6 +236,7 @@ function Products({ products }: { products: CareProduct[] }) {
 }
 
 function ProductRow({ product: p, onEdit }: { product: CareProduct; onEdit: (p: CareProduct) => void }) {
+  const on = useTabs();
   const buy = useSave(() => say(`${p.name} is on the grocery list`));
   return (
     <li className="row">
@@ -245,8 +247,10 @@ function ProductRow({ product: p, onEdit }: { product: CareProduct; onEdit: (p: 
           {p.notes && <small className="excerpt">{p.notes}</small>}
         </span>
       </button>
-      <button className="icon-button" aria-label={`Add ${p.name} to the grocery list`} title="Add to the grocery list" disabled={buy.isPending}
-        onClick={() => buy.mutate({ method: "POST", path: "/groceries/items", body: { name: p.name } })}><ShoppingBasket size={17} /></button>
+      {on("meals") && (
+        <button className="icon-button" aria-label={`Add ${p.name} to the grocery list`} title="Add to the grocery list" disabled={buy.isPending}
+          onClick={() => buy.mutate({ method: "POST", path: "/groceries/items", body: { name: p.name } })}><ShoppingBasket size={17} /></button>
+      )}
       <ErrorText error={buy.error} />
     </li>
   );

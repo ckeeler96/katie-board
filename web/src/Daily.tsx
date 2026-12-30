@@ -5,6 +5,7 @@ import { addDays, clock, format, longDay, shortDay } from "./dates";
 import { FocusCard } from "./Focus";
 import { Mochi } from "./Mochi";
 import { OuraCard } from "./Oura";
+import { useTabs } from "./tabs";
 import { useLiftoff } from "./Rocket";
 import { Check, Choice, DeleteButton, Dialog, DuePicker, ErrorText, Field, Form, RemindPicker, Ring, Stepper } from "./ui";
 
@@ -19,6 +20,7 @@ const IDEAS = {
 export function DailyPage({ today }: { today: string }) {
   const [chosen, setChosen] = useState<string | null>(null); // null follows today, past midnight too
   const day = chosen ?? today;
+  const on = useTabs();
   const data = useGet<Day>(`/daily/${day}`);
   const go = (next: string) => setChosen(next >= today ? null : next);
   return (
@@ -40,7 +42,7 @@ export function DailyPage({ today }: { today: string }) {
         {data.data && (
           <div className="stack">
             <FocusCard day={day} isToday={day === today} />
-            <OuraCard day={day} isToday={day === today} />
+            {on("oura") && <OuraCard day={day} isToday={day === today} />}
             <Measures data={data.data} />
             <Note key={day} day={day} saved={data.data.note} />
           </div>

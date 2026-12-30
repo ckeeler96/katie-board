@@ -10,6 +10,7 @@ import { mealDetail, openMealsAt, slots } from "./Meals";
 import { Mochi } from "./Mochi";
 import { OuraLine } from "./Oura";
 import { Concorde, LaunchCard, LaunchPad, useLiftoff } from "./Rocket";
+import { useTabs } from "./tabs";
 import { ErrorText, Few } from "./ui";
 import { useFalling, WeatherCard, WeatherGlance } from "./Weather";
 
@@ -70,16 +71,18 @@ function Sky({ now, falling }: { now: Date; falling?: "rain" | "snow" }) {
 }
 
 export function HomePage({ name, today }: { name: string; today: string }) {
+  const on = useTabs();
   const now = useNow();
   const falling = useFalling();
-  const calendar = useGet<CalendarItem[]>(`/calendar?from=${today}&to=${addDays(today, 14)}`);
-  const plans = useGet<Plan[]>("/bible/plans");
-  const travel = useGet<TravelMap>("/travel/map");
-  const meals = useGet<PlannedMeal[]>(`/meal-plan?from=${today}&to=${today}`);
-  const groceries = useGet<Groceries>("/groceries");
-  const daily = useGet<Day>(`/daily/${today}`);
-  const todos = useGet<Todo[]>("/todos");
-  const care = useGet<Care>(`/care/${today}`);
+  const todoTab = on("daily") ? "daily" : on("planner") ? "planner" : null; // both show to-dos
+  const calendar = useGet<CalendarItem[]>(`/calendar?from=${today}&to=${addDays(today, 14)}`, { enabled: on("calendar") });
+  const plans = useGet<Plan[]>("/bible/plans", { enabled: on("bible") });
+  const travel = useGet<TravelMap>("/travel/map", { enabled: on("travel") });
+  const meals = useGet<PlannedMeal[]>(`/meal-plan?from=${today}&to=${today}`, { enabled: on("meals") });
+  const groceries = useGet<Groceries>("/groceries", { enabled: on("meals") });
+  const daily = useGet<Day>(`/daily/${today}`, { enabled: on("daily") });
+  const todos = useGet<Todo[]>("/todos", { enabled: !!todoTab });
+  const care = useGet<Care>(`/care/${today}`, { enabled: on("care") });
   const dialog = useItemDialog();
 
   const hour = now.getHours();
@@ -88,7 +91,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
   const todays = items.filter((i) => covers(i, today));
   const later = items.filter((i) => !covers(i, today));
   const trip = travel.data?.next_trip;
-  const habits = daily.data?.habits.filter((h) => h.that_day.scheduled) ?? [];
+  const habits = (on("daily") && daily.data?.habits.filter((h) => h.that_day.scheduled)) || [];
   const due = todos.data?.filter((t) => (t.done_on ? t.done_on === today : t.due && t.due <= today)) ?? [];
   const goals = habits.filter((h) => h.kind === "habit");
   const liftoff = useLiftoff(today, goals.filter((h) => h.that_day.done).length, goals.length);
@@ -100,9 +103,10 @@ export function HomePage({ name, today }: { name: string; today: string }) {
     { n: undone("habit"), word: "habit", href: "#daily" },
     { n: undone("vitamin"), word: "vitamin", href: "#daily" },
     { n: care.data?.steps.filter((s) => s.scheduled && !s.done).length ?? 0, word: "skin & hair step", href: "#care" },
-    { n: due.filter((t) => !t.done_on).length, word: "to-do", href: "#daily" },
-  ].filter((part) => part.n > 0);
-  const ready = calendar.data && plans.data && daily.data && todos.data;
+    { n: due.filter((t) => !t.done_on).length, word: "to-do", href: `#${todoTab}` },
+  ].filter((part) => part.n > 0 && on(part.href.slice(1)));
+  const counted = [[on("calendar"), calendar.data], [on("bible"), plans.data], [on("daily"), daily.data], [todoTab, todos.data]].filter(([shown]) => shown);
+  const ready = counted.length > 0 && counted.every(([, data]) => data);
   const toBuy = groceries.data?.items.filter((i) => !i.checked_at).length;
 
   return (
@@ -110,7 +114,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
       <section className="hero">
         <div>
           <h1>{greeting}, <span className="her-name">{name}</span></h1>
-          <p>{longDay(today)}<WeatherGlance /></p>
+          <p>{longDay(today)}{on("weather") && <WeatherGlance />}</p>
           {ready && (
             <p className="glance">
               {left.length ? left.map(({ n, word, href }, i) => (
@@ -118,7 +122,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
               )) : "All caught up for today."}
             </p>
           )}
-          <OuraLine day={today} />
+          {on("oura") && on("daily") && <OuraLine day={today} />}
         </div>
         <Sky now={now} falling={falling} />
         <Concorde />
@@ -129,7 +133,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
       {/* Everything about today on one screen: what's on, what to check off, and the world outside. */}
       <div className="pane">
         <div className="stack">
-          <section className="card">
+          {on("calendar") && (<section className="card">
             <header className="card-head">
               <h2>Today</h2>
               <button className="button small" onClick={() => dialog.add(today)}><Plus size={16} /> Event</button>
@@ -138,19 +142,19 @@ export function HomePage({ name, today }: { name: string; today: string }) {
             <Few items={todays} row={(i) => <ItemRow key={key(i)} item={i} onOpen={dialog.open} />} />
             {later.length > 0 && <h3>Coming up</h3>}
             <Few items={later} show={2} row={(i) => <ItemRow key={key(i)} item={i} onOpen={dialog.open} when={shortDay(i.start)} />} />
-          </section>
-          <section className="card">
+          </section>)}
+          {todoTab && (<section className="card">
             <header className="card-head">
               <h2>To do</h2>
-              <a href="#daily">See all</a>
+              <a href={`#${todoTab}`}>See all</a>
             </header>
             {todos.data && !due.length && <p className="muted">Nothing due today.</p>}
             <Few items={due} row={(t) => <TodoRow key={t.id} todo={t} today={today} />} />
-          </section>
-          <BooksCard today={today} />
+          </section>)}
+          {on("books") && <BooksCard today={today} />}
         </div>
         <div className="stack">
-          {plans.data?.map((plan) => (
+          {on("bible") && plans.data?.map((plan) => (
             <section className="card" key={plan.id}>
               <header className="card-head">
                 <h2>{plan.name}</h2>
@@ -159,7 +163,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
               <ReadingList plan={plan} today={today} />
             </section>
           ))}
-          {plans.data?.length === 0 && (
+          {on("bible") && plans.data?.length === 0 && (
             <section className="card">
               <h2>Bible reading</h2>
               <p className="muted">Read through the Bible in a year, or study one book at a time.</p>
@@ -175,7 +179,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
               <Few items={habits} row={(h) => <HabitRow key={h.id} habit={h} day={today} />} />
             </section>
           )}
-          <section className="card">
+          {on("meals") && (<section className="card">
             <header className="card-head">
               <h2>Today's meals</h2>
               <a href="#meals" onClick={() => openMealsAt("groceries")}>{toBuy ? `${toBuy} to buy` : "Groceries"}</a>
@@ -191,11 +195,11 @@ export function HomePage({ name, today }: { name: string; today: string }) {
                 </li>
               )))}
             </ul>
-          </section>
+          </section>)}
         </div>
         <div className="stack outside">
-          <WeatherCard />
-          <section className="card trip-card">
+          {on("weather") && <WeatherCard />}
+          {on("travel") && (<section className="card trip-card">
             {trip ? (
               <>
                 <header className="card-head"><h2>{trip.name}</h2><a href="#travel">See the trip</a></header>
@@ -208,7 +212,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
                 <p className="muted">Add a trip to start the countdown.</p>
               </>
             )}
-          </section>
+          </section>)}
           <LaunchCard />
         </div>
       </div>

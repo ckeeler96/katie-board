@@ -1,13 +1,14 @@
+import json
 import threading
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 from zoneinfo import available_timezones
 
 from fastapi import Depends, FastAPI
 from pydantic import AfterValidator
 
 from . import auth, backup, bible, books, care, daily, db, events, focus, food, goals, launches, oura, planning, reminders, travel, undo, weather
-from .common import Body, Title, save_setting, setting, today
+from .common import Body, Title, hidden_tabs, save_setting, setting, today
 
 
 def _timezone(name: str) -> str:
@@ -26,6 +27,7 @@ async def lifespan(_: FastAPI):
             # Starting values only: the laptop's browser keeps the time zone current from here on.
             save_setting(conn, "timezone", "America/New_York")
             save_setting(conn, "display_name", "Katie")
+            save_setting(conn, "welcome", "yes")  # only a brand new board says hello
     travel.airports()  # load now so the first request is fast
     stop = threading.Event()
     threading.Thread(target=oura.keep_checking, args=[stop], daemon=True).start()
@@ -40,13 +42,20 @@ for module in (events, reminders, bible, daily, focus, care, planning, goals, fo
     app.include_router(module.router, dependencies=[Depends(auth.require_login)])
 
 
+# Home and Settings can't be switched off.
+Tab = Literal["daily", "oura", "calendar", "planner", "goals", "weather", "bible", "books", "care", "meals", "travel"]
+
+
 class Settings(Body):
     display_name: Title | None = None
     timezone: Annotated[str, AfterValidator(_timezone)] | None = None
+    hidden: set[Tab] | None = None
+    welcome: Literal[False] | None = None  # put away once answered, for good
 
 
 def _settings(conn) -> dict:
-    return {"display_name": setting(conn, "display_name"), "timezone": setting(conn, "timezone"), "today": today(conn)}
+    return {"display_name": setting(conn, "display_name"), "timezone": setting(conn, "timezone"), "today": today(conn),
+            "hidden": hidden_tabs(conn), "welcome": setting(conn, "welcome") == "yes"}
 
 
 @app.get("/api/settings", tags=["settings"], dependencies=[Depends(auth.require_login)])
@@ -58,8 +67,12 @@ def get_settings():
 @app.patch("/api/settings", tags=["settings"], dependencies=[Depends(auth.require_login)])
 def change_settings(body: Settings):
     with db.tx() as conn:
-        for key, value in body.model_dump(exclude_none=True).items():
+        for key, value in body.model_dump(exclude_none=True, include={"display_name", "timezone"}).items():
             save_setting(conn, key, value)
+        if body.hidden is not None:
+            save_setting(conn, "hidden_tabs", json.dumps(sorted(body.hidden)))
+        if body.welcome is False:
+            save_setting(conn, "welcome", None)
         return _settings(conn)
 
 

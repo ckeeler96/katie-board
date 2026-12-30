@@ -3,24 +3,28 @@ import { lazy, Suspense, useRef, useState } from "react";
 import { type Groceries, useGet, useSave } from "./api";
 import { BookForm } from "./Books";
 import { EventForm, blank } from "./Calendar";
+import { useTabs } from "./tabs";
 import { say } from "./toast";
 import { Dialog, DuePicker, Field, Form, RemindPicker } from "./ui";
 
 const TripForm = lazy(() => import("./Travel").then((m) => ({ default: m.TripForm })));
 
 const kinds = [
-  { id: "event", name: "Event", icon: CalendarPlus },
-  { id: "todo", name: "To-do", icon: ListPlus },
-  { id: "grocery", name: "Grocery item", icon: ShoppingBasket },
-  { id: "book", name: "Book", icon: BookPlus },
-  { id: "trip", name: "Trip", icon: Luggage },
-  { id: "note", name: "Note for today", icon: NotebookPen },
+  { id: "event", name: "Event", icon: CalendarPlus, tabs: ["calendar"] },
+  { id: "todo", name: "To-do", icon: ListPlus, tabs: ["daily", "planner"] },
+  { id: "grocery", name: "Grocery item", icon: ShoppingBasket, tabs: ["meals"] },
+  { id: "book", name: "Book", icon: BookPlus, tabs: ["books"] },
+  { id: "trip", name: "Trip", icon: Luggage, tabs: ["travel"] },
+  { id: "note", name: "Note for today", icon: NotebookPen, tabs: ["daily"] },
 ] as const;
 
 /** One button, the same on every page, for adding whatever just came to mind. */
 export function QuickAdd({ today }: { today: string }) {
   const [open, setOpen] = useState<"choose" | (typeof kinds)[number]["id"] | null>(null);
   const close = () => setOpen(null);
+  const on = useTabs();
+  const offered = kinds.filter((k) => k.tabs.some(on));
+  if (!offered.length) return null;
   return (
     <>
       <button className="quick-add" aria-haspopup="dialog" onClick={() => setOpen("choose")}>
@@ -29,7 +33,7 @@ export function QuickAdd({ today }: { today: string }) {
       {open === "choose" && (
         <Dialog title="Add" onClose={close}>
           <div className="more-links">
-            {kinds.map(({ id, name, icon: Icon }) => (
+            {offered.map(({ id, name, icon: Icon }) => (
               <button key={id} onClick={() => setOpen(id)}><Icon size={22} aria-hidden /> {name}</button>
             ))}
           </div>

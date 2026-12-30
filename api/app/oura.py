@@ -19,7 +19,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import Field, StringConstraints
 
 from . import db
-from .common import Body, save_setting, setting, today, utcnow
+from .common import Body, hidden_tabs, save_setting, setting, today, utcnow
 
 AUTHORIZE = "https://cloud.ouraring.com/oauth/authorize"
 OAUTH = "https://api.ouraring.com/oauth/"
@@ -229,6 +229,8 @@ def _check() -> None:
 def check_if_due() -> None:
     with _lock:
         with db.tx(write=False) as conn:
+            if "oura" in hidden_tabs(conn):
+                return  # the days missed are brought in once the tab is back
             last = _load(conn, STATUS).get("last_check")
         if last is None or abs(utcnow() - datetime.fromisoformat(last)) >= CHECK_EVERY:
             _check()

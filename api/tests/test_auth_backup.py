@@ -67,10 +67,47 @@ def test_short_password_stops_startup(env, monkeypatch):
 def test_settings(api, clock):
     clock("2027-01-02T03:00")  # still January 1 in New York
     assert api.get("/api/settings").json() == {
-        "display_name": "Katie", "timezone": "America/New_York", "today": "2027-01-01"}
+        "display_name": "Katie", "timezone": "America/New_York", "today": "2027-01-01", "hidden": [], "welcome": True}
     changed = api.patch("/api/settings", json={"display_name": "Kate", "timezone": "Europe/Paris"}).json()
-    assert changed == {"display_name": "Kate", "timezone": "Europe/Paris", "today": "2027-01-02"}
+    assert changed == {"display_name": "Kate", "timezone": "Europe/Paris", "today": "2027-01-02", "hidden": [], "welcome": True}
     assert api.patch("/api/settings", json={"timezone": "Mars"}).status_code == 422
+
+
+def test_welcome_is_only_for_a_new_board_and_only_once(api):
+    assert api.patch("/api/settings", json={"welcome": False}).json()["welcome"] is False
+    assert api.patch("/api/settings", json={"welcome": True}).status_code == 422
+    with TestClient(app) as again:
+        again.post("/api/login", json={"password": PASSWORD})
+        assert again.get("/api/settings").json()["welcome"] is False
+
+
+def test_a_board_from_before_the_welcome_never_sees_it(api):
+    with db.tx() as conn:
+        conn.execute("DELETE FROM settings WHERE key = 'welcome'")
+    with TestClient(app) as updated:
+        updated.post("/api/login", json={"password": PASSWORD})
+        assert updated.get("/api/settings").json()["welcome"] is False
+
+
+def test_hidden_tabs_keep_their_data_and_leave_the_calendar(api):
+    def hide(*tabs):
+        reply = api.patch("/api/settings", json={"hidden": list(tabs)})
+        assert reply.status_code == 200 and reply.json()["hidden"] == sorted(tabs)
+        return {i["type"] for i in api.get("/api/calendar?from=2027-01-01&to=2027-01-31").json()}
+
+    api.post("/api/events", json={"title": "Dentist", "start": "2027-01-04T09:00", "end": "2027-01-04T10:00"})
+    api.post("/api/todos", json={"title": "Stamps", "due": "2027-01-05"})
+    api.post("/api/travel/trips", json={"name": "Rome", "start_date": "2027-01-10", "end_date": "2027-01-12"})
+    assert api.post("/api/bible/plans/year", json={"start_date": "2027-01-01", "reading_order": "canonical"}).status_code == 201
+    everything = {"event", "todo", "trip", "reading"}
+    assert hide() == everything
+    assert hide("bible") == everything - {"reading"}
+    assert hide("travel", "bible") == {"event", "todo"}
+    assert hide("daily") == everything  # the planner still shows to-dos
+    assert hide("daily", "planner") == everything - {"todo"}
+    assert hide() == everything
+    for wrong in ("home", "settings", "money"):
+        assert api.patch("/api/settings", json={"hidden": [wrong]}).status_code == 422
 
 
 def test_backup_and_restore(api, tmp_path):

@@ -149,6 +149,18 @@ def test_checks_hourly_and_catches_up_after_time_away(api, ring, clock):
     assert ring.asked("daily_sleep")[-1]["end_date"] == "2027-01-21"
 
 
+def test_a_hidden_tab_stops_asking_and_misses_nothing(api, ring, clock):
+    connect(api)
+    before = len(ring.calls)
+    api.patch("/api/settings", json={"hidden": ["oura"]})
+    clock("2027-01-20T18:00")
+    oura.check_if_due()
+    assert len(ring.calls) == before
+    api.patch("/api/settings", json={"hidden": []})
+    oura.check_if_due()
+    assert ring.asked("daily_sleep")[-1]["start_date"] == "2026-12-25"
+
+
 def test_new_scores_replace_old_but_missing_ones_do_not_erase(api, ring):
     connect(api)
     ring.data["daily_sleep"][1]["score"] = 90

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { BookOpen, CalendarDays, CalendarRange, CircleDot, CloudSun, Ellipsis, House, LibraryBig, ListChecks, Plane, Settings as Gear, Sparkles, Target, Utensils } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { type OuraStatus, type Settings, useGet, useSave } from "./api";
 import { BiblePage } from "./Bible";
@@ -17,27 +17,13 @@ import { PlannerPage } from "./Planner";
 import { QuickAdd } from "./QuickAdd";
 import { Reminders } from "./Reminders";
 import { SettingsPage } from "./SettingsPage";
+import { pages } from "./tabs";
 import { hush } from "./toast";
 import { Dialog, ErrorText, Field, Form, Notice } from "./ui";
 import { WeatherPage } from "./Weather";
+import { Welcome } from "./Welcome";
 
 const TravelPage = lazy(() => import("./Travel"));
-
-const pages = [
-  { id: "home", name: "Home", icon: House },
-  { id: "daily", name: "Daily", icon: ListChecks },
-  { id: "oura", name: "Oura", icon: CircleDot },
-  { id: "calendar", name: "Calendar", icon: CalendarDays },
-  { id: "planner", name: "Planner", icon: CalendarRange },
-  { id: "goals", name: "Goals", icon: Target },
-  { id: "weather", name: "Weather", icon: CloudSun },
-  { id: "bible", name: "Bible", icon: BookOpen },
-  { id: "books", name: "Books", icon: LibraryBig },
-  { id: "care", name: "Skin & Hair", icon: Sparkles },
-  { id: "meals", name: "Meals", icon: Utensils },
-  { id: "travel", name: "Travel", icon: Plane },
-  { id: "settings", name: "Settings", icon: Gear },
-];
 
 /** A phone has no room for every tab, so these sit behind More there. */
 const underMore = ["oura", "planner", "goals", "weather", "books", "care", "travel", "settings"];
@@ -77,12 +63,14 @@ function useLaptopClock(settings?: Settings) {
 
 export function App() {
   const settings = useGet<Settings>("/settings", { refetchInterval: 60_000 });
-  const [page, setPage] = useState(pageFromHash);
+  const [asked, setPage] = useState(pageFromHash);
   const [more, setMore] = useState(false);
   useLaptopClock(settings.data);
-  const oura = useGet<OuraStatus>("/oura", { refetchInterval: 5 * 60_000, enabled: !!settings.data }).data;
+  const hidden = settings.data?.hidden ?? [];
+  const page = hidden.includes(asked) ? "home" : asked; // an old link to a tab that is switched off
+  const oura = useGet<OuraStatus>("/oura", { refetchInterval: 5 * 60_000, enabled: !!settings.data && !hidden.includes("oura") }).data;
   // The Oura tab shows up once the ring is connected, and stays while there are numbers to look at.
-  const shown = pages.filter((p) => p.id !== "oura" || oura?.connected || !!oura?.days_saved);
+  const shown = pages.filter((p) => !hidden.includes(p.id) && (p.id !== "oura" || oura?.connected || !!oura?.days_saved));
 
   useEffect(() => {
     const change = () => {
@@ -98,6 +86,8 @@ export function App() {
   if (settings.error?.status === 401) return <Login />;
   if (!settings.data)
     return <main className="center">{settings.error ? <ErrorText error={settings.error} /> : <p>Loading…</p>}</main>;
+
+  if (settings.data.welcome) return <Welcome settings={settings.data} />;
 
   const { today, display_name } = settings.data;
   return (

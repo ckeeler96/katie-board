@@ -1,5 +1,5 @@
 import {
-  type CollisionDetection, DndContext, type DragEndEvent, type DragMoveEvent, DragOverlay, MouseSensor, pointerWithin, TouchSensor, useDraggable, useDroppable, useSensor, useSensors,
+  type CollisionDetection, DndContext, type DragEndEvent, type DragMoveEvent, type DragOverEvent, DragOverlay, MouseSensor, pointerWithin, TouchSensor, useDraggable, useDroppable, useSensor, useSensors,
 } from "@dnd-kit/core";
 import { BookOpen, Car, Check as Tick, Luggage, Plane, Plus, Rocket } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -9,6 +9,7 @@ import {
 import { addDays, clock, covers, dayRange, format, longDay, toDate, toDay } from "./dates";
 import { Mochi } from "./Mochi";
 import { useLaunchDays } from "./Rocket";
+import { useTabs } from "./tabs";
 import { Check, DeleteButton, Dialog, ErrorText, Field, Form, Stepper } from "./ui";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -28,12 +29,13 @@ type DialogState = {
 
 export function useItemDialog(): DialogState {
   const [target, setTarget] = useState<DialogState["target"]>(null);
+  const on = useTabs();
   return {
     target,
     add: (day, time) => setTarget({ day, time }),
     open: (item) => {
       if (item.type === "event") setTarget({ item });
-      else location.hash = { reading: "bible", todo: "daily", trip: "travel", flight: "travel", drive: "travel" }[item.type];
+      else location.hash = { reading: "bible", todo: on("daily") ? "daily" : "planner", trip: "travel", flight: "travel", drive: "travel" }[item.type];
     },
     close: () => setTarget(null),
   };
@@ -111,6 +113,7 @@ export function CalendarPage({ today }: { today: string }) {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [day, setDay] = useState(today);
   const [view, setView] = useRemembered("calendar-view", "month");
+  const on = useTabs();
   const [readings, setReadings] = useRemembered("calendar-readings", "yes");
   const [rockets, setRockets] = useRemembered("calendar-launches", "yes");
   const dialog = useItemDialog();
@@ -169,9 +172,11 @@ export function CalendarPage({ today }: { today: string }) {
             <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v === "month" ? "Month" : "Week"}</button>
           ))}
         </div>
-        <button className="button small toggle" aria-pressed={readings === "yes"} onClick={() => setReadings(readings === "yes" ? "no" : "yes")}>
-          <BookOpen size={15} aria-hidden /> Bible readings
-        </button>
+        {on("bible") && (
+          <button className="button small toggle" aria-pressed={readings === "yes"} onClick={() => setReadings(readings === "yes" ? "no" : "yes")}>
+            <BookOpen size={15} aria-hidden /> Bible readings
+          </button>
+        )}
         {allLaunches.length > 0 && (
           <button className="button small toggle" aria-pressed={rockets === "yes"} onClick={() => setRockets(rockets === "yes" ? "no" : "yes")}>
             <Rocket size={15} aria-hidden /> Rocket launches
@@ -360,7 +365,7 @@ function WeekGrid({ today, items = [], launches, dialog, onMove, days, onDay }: 
   }, []);
 
   /** Where it would land: any day, and on the quarter hour when it has a time. */
-  const landing = ({ active, over, delta }: DragMoveEvent | DragEndEvent) => {
+  const landing = ({ active, over, delta }: DragMoveEvent | DragOverEvent | DragEndEvent) => {
     if (!over) return null;
     const { item, day: from } = active.data.current as Held;
     const to = over.data.current as { day: string; hours: boolean };
@@ -379,7 +384,8 @@ function WeekGrid({ today, items = [], launches, dialog, onMove, days, onDay }: 
     <DndContext
       sensors={sensors} collisionDetection={topRowFirst} autoScroll={!held || inHours(held.item)}
       onDragStart={({ active }) => { const h = active.data.current as Held; setHeld(h); setAim(h.item.start); }}
-      onDragMove={(e) => setAim(landing(e) ?? "")} onDragCancel={() => setHeld(null)} onDragEnd={drop}
+      // A move is reported before the day under it is worked out, so a change of day needs its own look.
+      onDragMove={(e) => setAim(landing(e) ?? "")} onDragOver={(e) => setAim(landing(e) ?? "")} onDragCancel={() => setHeld(null)} onDragEnd={drop}
     >
       <div className="week-box card" ref={box} tabIndex={0} role="group" aria-label="Week by the hour">
         <div className="week-top">

@@ -2,11 +2,11 @@
 
 ## Order of work
 
-1. Everything under "Later", in whatever order Katie likes
-2. **Money**, last of all
+1. Everything under "Later", in whatever order Katie likes, a little at a time so the board stays light
 
 Done: Home, Calendar, Bible, Travel, Groceries and meals, Habits, Trackers, To-dos, Daily notes,
-Vitamin doses, Oura ring, Road trips, Weather, Books, Reminders, Focus timer, Skin & Hair, Planner, Goals.
+Vitamin doses, Oura ring, Road trips, Weather, Books, Reminders, Focus timer, Skin & Hair, Planner, Goals,
+tabs that can be switched off, first-day welcome, lighter on the Mac.
 
 ## Planning and goals (done)
 
@@ -36,6 +36,9 @@ Vitamin doses, Oura ring, Road trips, Weather, Books, Reminders, Focus timer, Sk
 - [x] Quick-add button
 - [ ] Updates with `docker pull` from a private registry
 
+**Ask Katie**
+- [ ] Should Planner and Calendar become one tab?
+
 **Tabs the videos never opened** (ask Katie what she'd want in them)
 - [ ] Rules
 - [ ] Studies
@@ -43,7 +46,9 @@ Vitamin doses, Oura ring, Road trips, Weather, Books, Reminders, Focus timer, Sk
 - [ ] Wellness
 - [ ] My Life
 
-## Last: money
+## Off for now: money
+
+Bank feeds aren't fresh enough, and typing in every purchase is a pain.
 
 - [ ] Income, bills and spending
 - [ ] Budgets, savings and debt

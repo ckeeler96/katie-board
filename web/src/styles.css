@@ -125,6 +125,14 @@ nav .more { display: none; }
 dialog .stack { gap: 10px; margin-top: 14px; }
 .narrow { max-width: 560px; }
 .narrow > .button { align-self: start; }
+.tab-switches label { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 7px 0; cursor: pointer; }
+.tab-switches li + li { border-top: 1px solid var(--line); } .tab-switches svg { flex: none; color: var(--accent); }
+.tab-switches span { flex: 1; font-weight: 600; } .tab-switches small { display: block; font-weight: 400; }
+.switch { appearance: none; flex: none; position: relative; width: 48px; height: 28px; margin: 0; border: 2px solid var(--edge); border-radius: 14px; background: var(--card); cursor: pointer; transition: background .15s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--edge); transition: translate .15s; }
+.switch:checked { background: var(--accent); border-color: var(--accent); } .switch:checked::after { translate: 20px; background: var(--on-accent); }
+.welcome { background: var(--side); padding-block: 108px 32px; } .welcome > .card { position: relative; width: min(540px, 100%); padding: 30px; border-radius: 34px; gap: 14px; }
+.welcome .form-actions { justify-content: space-between; } .welcome form .form-actions { justify-content: end; }
 .empty { align-items: start; padding: 36px; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; padding: 8px 18px; border: 0; border-radius: 999px; background: var(--tint); color: var(--ink); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .button:hover:not(:disabled) { filter: brightness(.95); }
@@ -172,7 +180,7 @@ li.reading a { display: inline-flex; align-items: center; gap: 4px; font-size: .
 .tone-1 { fill: var(--petal-1); } .tone-2 { fill: var(--petal-2); } .tone-3 { fill: var(--petal-3); }
 .home-grid, .bible-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .pane { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.pane .stack { gap: 16px; } .pane .card { padding: 16px 20px; gap: 8px; } .pane h3 { margin-top: 4px; } .pane .item { padding: 6px; } .pane .habit, .pane li.todo, .pane .today-meal, .pane li.reading { padding: 5px 0; }
+.pane .stack:empty { display: none; } .pane .stack { gap: 16px; } .pane .card { padding: 16px 20px; gap: 8px; } .pane h3 { margin-top: 4px; } .pane .item { padding: 6px; } .pane .habit, .pane li.todo, .pane .today-meal, .pane li.reading { padding: 5px 0; }
 .pane .outside { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); align-items: start; }
 .more-rows { align-self: start; }
 .trip-card .row { gap: 14px; } .trip-card small { display: block; }
@@ -604,6 +612,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
   .hero .pad { height: 128px; } .hero .pet { width: 90px; height: 90px; }
   .pane .outside { grid-column: auto; display: flex; align-items: stretch; }
 }
+/* With tabs switched off, what is left shares the room. */
+.pane:has(> .stack:empty) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
 /* Every tab stays in reach on a short screen. */
 @media (min-width: 761px) and (max-height: 880px) { nav { padding-block: 14px; gap: 2px; } nav a { padding-block: 7px; } .brand { padding-bottom: 12px; } .quick-add { margin-bottom: 8px; } }
 @media (min-width: 761px) and (max-height: 700px) { nav { gap: 0; } nav a { padding-block: 4px; } }

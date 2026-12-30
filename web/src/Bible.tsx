@@ -426,7 +426,7 @@ function groupByBook(readings: Reading[]) {
 
 type Style = "custom" | "canonical" | "mixed" | "book";
 
-function NewPlan(props: { today: string; onClose: () => void; onCreated: (id: number) => void }) {
+export function NewPlan(props: { today: string; onClose: () => void; onCreated: (id: number) => void }) {
   const books = useGet<BibleBook[]>("/bible/books");
   const [style, setStyle] = useState<Style>("custom");
   const [start, setStart] = useState(props.today);

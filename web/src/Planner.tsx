@@ -7,6 +7,7 @@ import { TodoForm } from "./Daily";
 import { addDays, clock, covers, dayRange, format, longDay, shortDay, toDate } from "./dates";
 import { Mochi } from "./Mochi";
 import { Recap } from "./Recap";
+import { useTabs } from "./tabs";
 import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form, Ring, Stepper } from "./ui";
 
 type View = "week" | "year" | "projects";
@@ -132,13 +133,14 @@ function Year(props: { today: string; thisYear: number; onOpen: (day: string) =>
   const { today, thisYear } = props;
   const [year, setYear] = useState(thisYear);
   const items = useGet<CalendarItem[]>(`/calendar?from=${year}-01-01&to=${year}-12-31`);
-  const goals = useGet<Goal[]>("/goals").data ?? [];
+  const goalsOn = useTabs()("goals");
+  const goals = useGet<Goal[]>("/goals", { enabled: goalsOn }).data ?? [];
   const projects = useGet<Project[]>("/projects").data ?? [];
   const plans = items.data?.filter((i) => i.type === "event" || i.type === "trip" || i.type === "flight" || i.type === "drive") ?? [];
   // A month lists what shapes it: trips, whole-day events and what is due. Everything else shows as a dot on its day.
   const big = [
     ...plans.filter((i) => i.type === "trip" || (i.type === "event" && i.all_day && !i.repeats)).map((i) => ({ key: `${i.type} ${i.id}`, day: i.start.slice(0, 10), end: i.end.slice(0, 10), kind: i.type as string, title: i.title })),
-    ...goals.filter((g) => g.due && !g.done_on).map((g) => ({ key: `goal ${g.id}`, day: g.due!, end: g.due!, kind: "goal", title: `Goal: ${g.title}` })),
+    ...goals.filter((g) => goalsOn && g.due && !g.done_on).map((g) => ({ key: `goal ${g.id}`, day: g.due!, end: g.due!, kind: "goal", title: `Goal: ${g.title}` })),
     ...projects.filter((p) => p.due && p.status !== "finished").map((p) => ({ key: `project ${p.id}`, day: p.due!, end: p.due!, kind: "todo", title: `Due: ${p.name}` })),
   ].sort((a, b) => a.day.localeCompare(b.day));
   return (

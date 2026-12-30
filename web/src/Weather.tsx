@@ -6,6 +6,7 @@ import { type Forecast, type Town, useGet, useSave, type Weather, type WeatherAl
 import { clock, format } from "./dates";
 import { Mochi } from "./Mochi";
 import { TownField, townArea } from "./Towns";
+import { useTabs } from "./tabs";
 import { DeleteButton, Dialog, ErrorText } from "./ui";
 
 /** Open-Meteo's weather codes, in plain words. */
@@ -26,12 +27,12 @@ function sky(code: number, day = true): { words: string; icon: LucideIcon; wet?:
 const deg = (n: number) => `${Math.round(n)}°`;
 const hourName = (time: string) => new Date(time).toLocaleTimeString("en-US", { hour: "numeric" });
 
-export const useWeather = () =>
-  useGet<Weather>("/weather", { refetchInterval: (query) => (query.state.data?.checking ? 2000 : 5 * 60_000) });
+export const useWeather = (enabled = true) =>
+  useGet<Weather>("/weather", { enabled, refetchInterval: (query) => (query.state.data?.checking ? 2000 : 5 * 60_000) });
 
 /** What falls on the tulips on Home. */
 export function useFalling() {
-  const now = useWeather().data?.places[0]?.forecast?.now;
+  const now = useWeather(useTabs()("weather")).data?.places[0]?.forecast?.now;
   return now && sky(now.code).wet;
 }
 

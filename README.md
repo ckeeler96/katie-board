@@ -7,11 +7,13 @@ A private, self-hosted life dashboard. It runs on a Mac in Docker and is used fr
 
 ## Start it (Mac, Apple Silicon or Intel)
 
-1. Install and open [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+1. Install and open [OrbStack](https://orbstack.dev) (lighter on the Mac, free for personal use) or
+   [Docker Desktop](https://www.docker.com/products/docker-desktop/). Either one works; only one is needed.
 2. In Terminal, in this folder, run `cp .env.example .env`, then `open -e .env` and fill in the
    password.
 3. Run `docker compose up -d --build`.
-4. Open <http://localhost:8080> and log in.
+4. Open <http://localhost:8080> and log in. A new board starts empty and asks for a name, a color, which tabs to
+   show and whether to start a Bible plan.
 
 ## Reach it from other devices (Tailscale)
 
@@ -35,7 +37,7 @@ Tailscale encrypts the traffic between devices. The address belongs to this Mac:
 another Mac means a new one. Do not use `tailscale funnel`, which would put the board on the public
 internet.
 
-**Start by itself:** turn on "Start Docker Desktop when you sign in" in Docker Desktop's settings and
+**Start by itself:** turn on starting at login in the settings of OrbStack or Docker Desktop, and
 "Launch at login" in Tailscale's. The board and its address then come back after a restart. The Mac
 must be awake for other devices to reach it.
 
@@ -72,6 +74,8 @@ esv.org only when clicked.
 
 - **Update:** `git pull && docker compose up -d --build`
 - **Stop:** `docker compose down`
+- **Hide a tab:** Settings → Tabs. What's in it is kept, and it stops loading and updating until it's back on.
+  Reminders already set still pop up.
 - **Change the password:** edit `.env`, then `docker compose up -d`. Every device is signed out.
 - **Time zone:** starts as Eastern, then follows the laptop whenever the board is open on it.
   Phones and iPads never change it.
@@ -121,6 +125,7 @@ docker compose up -d
   list of stops in driving order. Lines run straight from stop to stop, and miles are an estimate
   (straight line plus a fifth) unless you type the real number, because looking up roads would send
   the route to an outside service.
+  The globe plays each trip once and then rests, so it doesn't keep the Mac busy.
   "My map" is a globe to spin and tap: mark US states and countries as been or want to go. Trips fill it in by
   themselves, and a place can be taken off again.
   `GET /api/travel/flights/{id}/live` gives the plane's position.
@@ -144,6 +149,12 @@ up once the connection is back. Set `BOOK_LOOKUP=false` to turn it off.
 
 **SpaceX launches** on Home come from [Launch Library 2](https://thespacedevs.com/llapi) by The Space Devs, checked at
 most twice an hour. Only a question for the public schedule is sent. Set `LAUNCHES=false` to turn it off.
+
+## How much of the Mac it uses
+
+Under 100 MB of memory for both containers, limited to 640 MB in `compose.yaml`, and next to no processor time while
+idle. The app that runs the containers uses more than the board does. In Docker Desktop, Settings → Resources can
+limit it to 2 GB of memory; OrbStack gives memory back by itself.
 
 ## Development
 
