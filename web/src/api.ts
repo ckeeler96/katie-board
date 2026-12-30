@@ -52,7 +52,7 @@ export type Plan = {
   next: Reading | null;
 };
 export type PlanDetail = Plan & { readings: Reading[] };
-export type Book = { name: string; chapters: number; testament: "old" | "new" };
+export type BibleBook = { name: string; chapters: number; testament: "old" | "new" };
 export type Note = { id: number; book: string; chapter: number | null; body: string; updated_at: string };
 
 export type Airport = {
@@ -120,6 +120,12 @@ export type Forecast = {
 export type WeatherAlert = { event: string; severe: boolean; headline: string; details: string; advice: string; until: string | null };
 export type WeatherPlace = Town & { id: number; forecast: Forecast | null; failed: boolean; alerts: WeatherAlert[]; alerts_known: boolean | null };
 export type Weather = { enabled: boolean; places: WeatherPlace[]; checking: boolean };
+
+export type BookStatus = "want" | "reading" | "finished";
+export type Book = {
+  id: number; title: string; author: string; status: BookStatus; finished_on: string | null; rating: number | null; notes: string;
+};
+export type Books = { books: Book[]; goals: Record<number, number> };
 
 export type Launch = { id: string; mission: string; rocket: string; place: string; at: string; known_to: "minute" | "day" | "month" };
 

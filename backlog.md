@@ -8,7 +8,7 @@
 4. **Money**, last of all
 
 Done: Home, Calendar, Bible, Travel, Groceries and meals, Habits, Trackers, To-dos, Daily notes,
-Vitamin doses, Oura ring, Road trips.
+Vitamin doses, Oura ring, Road trips, Weather, Books.
 
 ## Next: the rest of daily life
 

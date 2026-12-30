@@ -172,6 +172,21 @@ MIGRATIONS = [
         seq INTEGER NOT NULL
     );
     """,
+    """
+    CREATE TABLE books (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        author TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('want', 'reading', 'finished')),
+        finished_on TEXT,
+        rating INTEGER CHECK (rating BETWEEN 1 AND 5),
+        notes TEXT NOT NULL
+    );
+    CREATE TABLE book_goals (
+        year INTEGER PRIMARY KEY,
+        books INTEGER NOT NULL
+    );
+    """,
 ]
 
 

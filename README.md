@@ -2,7 +2,7 @@
 
 A private, self-hosted life dashboard. It runs on a Mac in Docker and is used from a web browser.
 
-**Ready now:** Home, Daily, Calendar, Weather, Bible, Meals (with groceries) and Travel.
+**Ready now:** Home, Daily, Calendar, Weather, Bible, Books, Meals (with groceries) and Travel.
 **Still to come:** see [backlog.md](backlog.md).
 
 ## Start it (Mac, Apple Silicon or Intel)

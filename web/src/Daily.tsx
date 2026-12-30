@@ -435,7 +435,7 @@ export function TodoRow({ todo, today, onEdit }: { todo: Todo; today: string; on
           onChange={() => save.mutate({ method: "POST", path: `/todos/${todo.id}/done`, body: { done: !todo.done_on } })} />
         <span>
           <span className={done ? "done" : ""}>{todo.title}</span>
-          {todo.due && <small className={late ? "late" : ""}>{late ? `Was due ${shortDay(todo.due)}` : todo.due === today ? "Today" : shortDay(todo.due)}</small>}
+          {todo.due && (onEdit || late) && <small className={late ? "late" : ""}>{late ? `Was due ${shortDay(todo.due)}` : todo.due === today ? "Today" : shortDay(todo.due)}</small>}
           {todo.notes && <small>{todo.notes}</small>}
         </span>
       </label>

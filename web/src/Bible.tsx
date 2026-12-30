@@ -3,7 +3,7 @@ import { arrayMove, rectSortingStrategy, SortableContext, useSortable } from "@d
 import { CSS } from "@dnd-kit/utilities";
 import { ExternalLink, Flame, Pencil, Plus, Settings2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { type Book, type Minutes, type Note, type Plan, type PlanDetail, type PlanPreview, type Reading, useGet, usePreview, useSave } from "./api";
+import { type BibleBook, type Minutes, type Note, type Plan, type PlanDetail, type PlanPreview, type Reading, useGet, usePreview, useSave } from "./api";
 import { addDays, format, shortDay } from "./dates";
 import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form, Ring } from "./ui";
 
@@ -339,7 +339,7 @@ function groupByBook(readings: Reading[]) {
 type Style = "custom" | "canonical" | "mixed" | "book";
 
 function NewPlan(props: { today: string; onClose: () => void; onCreated: (id: number) => void }) {
-  const books = useGet<Book[]>("/bible/books");
+  const books = useGet<BibleBook[]>("/bible/books");
   const [style, setStyle] = useState<Style>("custom");
   const [start, setStart] = useState(props.today);
   const [picked, setPicked] = useState<string[]>([]);
@@ -488,7 +488,7 @@ function Notes({ defaultBook, defaultChapter }: { defaultBook?: string; defaultC
 }
 
 function NoteForm({ note, onClose }: { note: Partial<Note>; onClose: () => void }) {
-  const books = useGet<Book[]>("/bible/books");
+  const books = useGet<BibleBook[]>("/bible/books");
   const [book, setBook] = useState(note.book!);
   const [chapter, setChapter] = useState(note.chapter?.toString() ?? "");
   const [body, setBody] = useState(note.body ?? "");

@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { type CalendarItem, type Day, type Groceries, type Habit, type Plan, type PlannedMeal, type Todo, type TravelMap, useGet } from "./api";
 import { ReadingList } from "./Bible";
+import { BooksCard } from "./Books";
 import { ItemDialog, ItemRow, useItemDialog } from "./Calendar";
 import { addDays, covers, dayRange, longDay, shortDay } from "./dates";
 import { HabitRow, TodoRow } from "./Daily";
@@ -144,6 +145,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
             {todos.data && !due.length && <p className="muted">Nothing due today.</p>}
             <Few items={due} row={(t) => <TodoRow key={t.id} todo={t} today={today} />} />
           </section>
+          <BooksCard today={today} />
         </div>
         <div className="stack">
           {plans.data?.map((plan) => (

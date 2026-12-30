@@ -1,6 +1,7 @@
-import { CalendarPlus, ListPlus, Luggage, NotebookPen, Plus, ShoppingBasket } from "lucide-react";
+import { BookPlus, CalendarPlus, ListPlus, Luggage, NotebookPen, Plus, ShoppingBasket } from "lucide-react";
 import { lazy, Suspense, useRef, useState } from "react";
 import { type Groceries, useGet, useSave } from "./api";
+import { BookForm } from "./Books";
 import { EventForm, blank } from "./Calendar";
 import { say } from "./toast";
 import { Dialog, DuePicker, Field, Form } from "./ui";
@@ -11,6 +12,7 @@ const kinds = [
   { id: "event", name: "Event", icon: CalendarPlus },
   { id: "todo", name: "To-do", icon: ListPlus },
   { id: "grocery", name: "Grocery item", icon: ShoppingBasket },
+  { id: "book", name: "Book", icon: BookPlus },
   { id: "trip", name: "Trip", icon: Luggage },
   { id: "note", name: "Note for today", icon: NotebookPen },
 ] as const;
@@ -39,6 +41,7 @@ export function QuickAdd({ today }: { today: string }) {
       {open === "trip" && (
         <Suspense fallback={null}><TripForm today={today} onClose={close} onSaved={() => say("Trip added")} /></Suspense>
       )}
+      {open === "book" && <BookForm today={today} onClose={close} onSaved={() => say("Book added")} />}
       {open === "note" && <NoteAdd today={today} onClose={close} />}
     </>
   );

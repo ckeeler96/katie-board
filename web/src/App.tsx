@@ -1,8 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { BookOpen, CalendarDays, CircleDot, CloudSun, Ellipsis, House, ListChecks, Plane, Settings as Gear, Utensils } from "lucide-react";
+import { BookOpen, CalendarDays, CircleDot, CloudSun, Ellipsis, House, LibraryBig, ListChecks, Plane, Settings as Gear, Utensils } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { type OuraStatus, type Settings, useGet, useSave } from "./api";
 import { BiblePage } from "./Bible";
+import { BooksPage } from "./Books";
 import { CalendarPage } from "./Calendar";
 import { DailyPage } from "./Daily";
 import { HomePage } from "./Home";
@@ -24,13 +25,14 @@ const pages = [
   { id: "calendar", name: "Calendar", icon: CalendarDays },
   { id: "weather", name: "Weather", icon: CloudSun },
   { id: "bible", name: "Bible", icon: BookOpen },
+  { id: "books", name: "Books", icon: LibraryBig },
   { id: "meals", name: "Meals", icon: Utensils },
   { id: "travel", name: "Travel", icon: Plane },
   { id: "settings", name: "Settings", icon: Gear },
 ];
 
 /** A phone has no room for every tab, so these sit behind More there. */
-const underMore = ["oura", "weather", "travel", "settings"];
+const underMore = ["oura", "weather", "books", "travel", "settings"];
 
 const pageFromHash = () => {
   if (location.pathname === "/oura") return "settings"; // coming back from Oura's sign-in
@@ -120,6 +122,7 @@ export function App() {
         {page === "oura" && <OuraPage today={today} />}
         {page === "calendar" && <CalendarPage today={today} />}
         {page === "weather" && <WeatherPage />}
+        {page === "books" && <BooksPage today={today} />}
         {page === "bible" && <BiblePage today={today} />}
         {page === "meals" && <MealsPage today={today} />}
         {page === "travel" && (
