@@ -217,6 +217,8 @@ li.reading a { display: inline-flex; align-items: center; gap: 4px; font-size: .
 .peeked { position: relative; } .pet.over-edge { position: absolute; right: 26px; bottom: calc(100% - 8px); width: 82px; } .over-edge .mochi-peeking { position: static; width: 100%; }
 .crew { display: flex; align-items: center; gap: 16px; } .crew .next-up { flex: 1; min-width: 0; } .crew .pet { width: 84px; }
 .pet > * { width: 100%; }
+.pet.at-cross { width: 150px; margin-block: -14px -10px; } .at-cross .wooden-cross { width: 72px; margin-right: -14px; } .at-cross .mochi { width: 92px; }
+.wood { fill: #8a5a3a; } .grain { stroke: #6b4229; stroke-width: 1.6; stroke-linecap: round; fill: none; } .mound { fill: var(--hill-2); } .gold { fill: #f0bd4d; stroke: #8f6413; stroke-width: 1; }
 .login { position: relative; } .mochi-peeking { position: absolute; bottom: calc(100% - 9px); left: calc(50% - 62px); width: 124px; }
 .all-done { display: flex; align-items: end; gap: 14px; } .all-done .pet { width: 116px; }
 
@@ -291,12 +293,17 @@ summary { cursor: pointer; font-weight: 600; }
 .reading-order li { display: flex; align-items: center; gap: 2px; min-height: 52px; } .reading-order li + li { border-top: 1px solid var(--line); }
 .reading-order li > span { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; } .reading-order small { display: block; font-weight: 400; }
 .reading-order select { width: 62px; min-height: 40px; margin-right: 8px; font-weight: 700; } .reading-order :disabled { opacity: .3; }
-.book-picker { display: grid; gap: 14px; } .book-picker + .form-actions { position: sticky; bottom: 0; margin-top: 12px; padding: 10px 0; background: var(--card); } .book-picker h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.book-picker { display: grid; gap: 14px; } .book-picker + .form-actions { --foot: 24px; position: sticky; bottom: calc(-1 * var(--foot)); margin: 12px 0 calc(-1 * var(--foot)); padding: 10px 0 var(--foot); background: var(--card); } p + .book-picker { margin-top: 14px; } .book-picker section { display: grid; gap: 12px; } .book-picker h3 { margin: 0; font-size: 1.15rem; } .book-picker h4 { margin: 0 0 6px; font: inherit; font-weight: 650; color: var(--muted); }
+.book-picker + .form-actions { z-index: 1; } dialog:has(> .book-picker) { width: min(760px, calc(100vw - 24px)); }
 .book-picker div > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
 .book-picker button { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 4px 6px 7px; border: 0; border-radius: 14px; background: var(--tint); font-size: .94rem; font-weight: 550; text-align: left; touch-action: manipulation; }
 .book-picker b { flex: none; display: grid; place-items: center; width: 27px; height: 27px; border: 2px solid var(--edge, currentColor); border-radius: 50%; font-size: .82rem; }
 .book-picker [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); } .book-picker [aria-pressed="true"] b { background: var(--on-accent); border-color: var(--on-accent); color: var(--accent); }
 .testament { display: grid; gap: 4px; } .testament + .testament { margin-top: 12px; } .testament header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .testament h3 { margin: 0; font-size: 1.12rem; }
+.bible-part { border-radius: 16px; background: var(--tint); } .bible-part + .bible-part { margin-top: 6px; }
+.bible-part > summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; list-style: none; } .bible-part > summary::-webkit-details-marker { display: none; }
+.bible-part > summary::before { content: ""; flex: none; width: 8px; height: 8px; border: solid; border-width: 0 2.5px 2.5px 0; transform: rotate(-45deg); } .bible-part[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
+.bible-part > summary span { flex: 1; } .bible-part > .book-list { margin: 0 6px 6px; padding: 4px 14px 10px; border-radius: 12px; background: var(--card); }
 .book-list { columns: 3 240px; column-gap: 28px; }
 .book-list details { break-inside: avoid; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .book-list summary small { float: right; }
@@ -509,6 +516,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
   nav a, nav .more { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0; font-size: .72rem; }
   nav a.extra { display: none; }
   .recent.oura-days { font-size: .8rem; } .trends { gap: 14px; }
+  .book-picker + .form-actions { --foot: calc(20px + env(safe-area-inset-bottom)); }
+  .pet.at-cross { width: 104px; } .at-cross .wooden-cross { width: 50px; margin-right: -10px; } .at-cross .mochi { width: 64px; }
   .pet.head-cat { order: 1; } .page-head:has(.head-cat) .tabs { order: 2; }
   nav .more { border: 0; border-radius: 12px; background: none; color: inherit; font-weight: 500; }
   nav .more[aria-current] { background: var(--tab); color: var(--tab-ink); font-weight: 750; }

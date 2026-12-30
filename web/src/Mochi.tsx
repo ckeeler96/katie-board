@@ -28,7 +28,7 @@ function Head({ eyes }: { eyes: Eyes }) {
 
 const Bow = () => <path className="ribbon" d="M50 61c-4-5-12-7-13-3s3 9 13 5c10 4 14-1 13-5s-9-2-13 3Z" />;
 
-export type Outfit = "helmet" | "shades" | "glasses" | "scarf" | "chef" | "spa";
+export type Outfit = "helmet" | "shades" | "glasses" | "scarf" | "chef" | "spa" | "cross";
 
 /** Drawn over Mochi once the rest of her is there. */
 const outfits: Record<Outfit, ReactNode> = {
@@ -48,6 +48,7 @@ const outfits: Record<Outfit, ReactNode> = {
       <path className="seeds" d="M39 31v2M39 39v2M34 36h2M42 36h2M61 31v2M61 39v2M56 36h2M64 36h2" />
     </>
   ),
+  cross: <path className="gold" d="M48.4 68h3.2v4.6h4.4v3.2h-4.4v9.2h-3.2v-9.2H44v-3.2h4.4Z" />,
   scarf: <><path className="ribbon" d="M57 62l12 3-2 24-10-2Z" /><path className="ribbon" d="M27 53c12 9 34 9 46 0 3 5 2 9-2 11-12 6-30 6-42 0-4-2-5-6-2-11Z" /></>,
   chef: <><path className="hat" d="M35 17c-9-3-9-17 2-18 3-11 23-11 26 0 11 1 11 15 2 18Z" /><path className="hat" d="M35 14h30v7q-15-4-30 0Z" /></>,
 };
@@ -141,6 +142,26 @@ export function Mochi(props: { night?: boolean; umbrella?: boolean; outfit?: Out
     </Pet>
   );
 }
+
+/** For the Bible: beside a wooden cross with a few tulips at its foot. */
+export const MochiAtCross = () => (
+  <Pet className="at-cross">
+    {(happy) => (
+      <>
+        <svg className="wooden-cross" viewBox="0 0 84 112" aria-hidden>
+          <path className="wood" d="M37 6h12v24h23v12H49v64H37V42H14V30h23Z" />
+          <path className="grain" d="M41 12v13M45 48v22M41 62v30M20 35h12M54 37h12" />
+          <path className="mound" d="M4 110C14 97 30 93 43 93s29 4 38 17Z" />
+          <path className="stem" d="M22 104V90M64 104V88M32 104v-9" />
+          <path className="tone-1" d="M17 82l3 3 2-4 2 4 3-3c1 6-1 10-5 10s-6-4-5-10Z" />
+          <path className="tone-3" d="M59 80l3 3 2-4 2 4 3-3c1 6-1 10-5 10s-6-4-5-10Z" />
+          <path className="tone-2" d="M28 88l2.5 2.5 1.5-3 1.5 3 2.5-2.5c1 5-1 8-4 8s-5-3-4-8Z" />
+        </svg>
+        <span className="mochi"><Sitting eyes={happy ? "happy" : "open"} outfit="cross" /></span>
+      </>
+    )}
+  </Pet>
+);
 
 /** Keeps an eye on things from behind a card. */
 export const MochiOverEdge = () => <Pet className="over-edge">{(happy) => <MochiPeeking eyes={happy ? "happy" : "open"} />}</Pet>;

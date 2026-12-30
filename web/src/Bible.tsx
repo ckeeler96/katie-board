@@ -2,8 +2,25 @@ import { BookOpen, ChevronDown, ChevronUp, ExternalLink, Flame, ListOrdered, Pen
 import { type ReactNode, useRef, useState } from "react";
 import { type BibleBook, type Minutes, type Note, type Plan, type PlanDetail, type PlanPreview, type Reading, useGet, usePreview, useSave } from "./api";
 import { addDays, format, shortDay } from "./dates";
-import { Mochi } from "./Mochi";
+import { Mochi, MochiAtCross } from "./Mochi";
 import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form, Ring } from "./ui";
+
+/** The usual way to divide the Protestant Bible, in order, with how many books each part has. */
+const PARTS = [
+  { testament: "Old Testament", groups: [["Law", 5], ["History", 12], ["Poetry and Wisdom", 5], ["Major Prophets", 5], ["Minor Prophets", 12]] },
+  { testament: "New Testament", groups: [["Gospels and Acts", 5], ["Paul's Letters", 13], ["General Letters and Revelation", 9]] },
+] as const;
+
+/** Every part of the Bible with the books in it that are wanted; parts without any are left out. */
+function useParts(wanted: string[]) {
+  const all = useGet<BibleBook[]>("/bible/books").data ?? [];
+  let from = 0;
+  return PARTS.map(({ testament, groups }) => ({
+    testament,
+    groups: groups.map(([name, count]) => ({ name, books: all.slice(from, (from += count)).map((b) => b.name).filter((b) => wanted.includes(b)) }))
+      .filter((g) => g.books.length),
+  })).filter((t) => t.groups.length);
+}
 
 /** The ESV is copyrighted, so chapters open on Crossway's own site. */
 const esvLink = (book: string, chapter: number) =>
@@ -81,6 +98,7 @@ export function BiblePage({ today }: { today: string }) {
     <>
       <header className="page-head">
         <h1>Bible</h1>
+        <MochiAtCross />
         {plans.data && plans.data.length > 1 && (
           <div className="tabs">
             {plans.data.map((p) => (
@@ -312,32 +330,32 @@ function ReadingOrder({ plan }: { plan: PlanDetail }) {
 
 /** Books keep their places while she taps; each picked one shows its number. */
 function BookPicker(props: { books: string[]; picked: string[]; started?: string | null; onChange: (books: string[]) => void }) {
-  const all = useGet<BibleBook[]>("/bible/books").data ?? [];
   const { picked } = props;
   return (
     <div className="book-picker">
-      {(["old", "new"] as const).map((testament) => {
-        const books = all.filter((b) => b.testament === testament && props.books.includes(b.name));
-        const name = testament === "old" ? "Old Testament" : "New Testament";
-        return books.length > 0 && (
-          <div key={testament} role="group" aria-label={name}>
-            <h3>{name}</h3>
-            <div>
-              {books.map(({ name: book }) => {
-                const at = picked.indexOf(book);
-                return (
-                  <button
-                    key={book} type="button" aria-pressed={at >= 0} disabled={book === props.started}
-                    onClick={() => props.onChange(at >= 0 ? picked.filter((b) => b !== book) : [...picked, book])}
-                  >
-                    <b>{at >= 0 && at + 1}</b>{book}
-                  </button>
-                );
-              })}
+      {useParts(props.books).map(({ testament, groups }) => (
+        <section key={testament} aria-label={testament}>
+          <h3>{testament}</h3>
+          {groups.map((group) => (
+            <div key={group.name} role="group" aria-label={group.name}>
+              <h4>{group.name}</h4>
+              <div>
+                {group.books.map((book) => {
+                  const at = picked.indexOf(book);
+                  return (
+                    <button
+                      key={book} type="button" aria-pressed={at >= 0} disabled={book === props.started}
+                      onClick={() => props.onChange(at >= 0 ? picked.filter((b) => b !== book) : [...picked, book])}
+                    >
+                      <b>{at >= 0 && at + 1}</b>{book}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        );
-      })}
+          ))}
+        </section>
+      ))}
     </div>
   );
 }
@@ -346,53 +364,54 @@ function BookPicker(props: { books: string[]; picked: string[]; started?: string
 
 function Chapters({ plan }: { plan: PlanDetail }) {
   const save = useSave();
-  const all = useGet<BibleBook[]>("/bible/books").data;
-  const books = [...groupByBook(plan.readings)];
-  const parts = (["old", "new"] as const).map((testament) => ({
-    name: testament === "old" ? "Old Testament" : "New Testament",
-    books: books.filter(([book]) => all?.find((b) => b.name === book)?.testament === testament),
-  })).filter((part) => part.books.length);
+  const books = groupByBook(plan.readings);
+  const parts = useParts([...books.keys()]);
+  const readingsOf = (names: string[]) => names.flatMap((b) => books.get(b)!);
+  const count = (readings: Reading[]) => `${readings.filter((r) => r.read_on).length.toLocaleString()} of ${plural(readings.length, "chapter")}`;
   return (
     <section className="card">
       <h2>All chapters</h2>
-      <p className="muted">Open a book and tap chapters to mark them read or unread.</p>
+      <p className="muted">Open a part of the Bible, then a book, and tap chapters to mark them read or unread.</p>
       <ErrorText error={save.error} />
-      {parts.map((part) => {
-        const chapters = part.books.flatMap(([, readings]) => readings);
-        return (
-      <section key={part.name} className="testament" aria-label={part.name}>
-      <header><h3>{part.name}</h3><small>{chapters.filter((r) => r.read_on).length.toLocaleString()} of {plural(chapters.length, "chapter")}</small></header>
-      <div className="book-list">
-        {part.books.map(([book, readings]) => {
-          const read = readings.filter((r) => r.read_on).length;
-          return (
-            <details key={book}>
-              <summary>
-                {book} <small>{read === readings.length ? "Done" : `${read}/${readings.length}`}</small>
-                <progress max={readings.length} value={read} aria-hidden />
-              </summary>
-              <div className="chapters">
-                {readings.map((r) => (
-                  <button
-                    key={r.id} aria-pressed={!!r.read_on} aria-label={`${book} ${r.chapter}`} disabled={save.isPending}
-                    onClick={() =>
-                      save.mutate({
-                        method: "POST", path: `/bible/plans/${plan.id}/mark`,
-                        body: { reading_ids: [r.id], read: !r.read_on },
-                      })
-                    }
-                  >
-                    {r.chapter}
-                  </button>
-                ))}
+      {parts.map(({ testament, groups }) => (
+        <section key={testament} className="testament" aria-label={testament}>
+          <header><h3>{testament}</h3><small>{count(readingsOf(groups.flatMap((g) => g.books)))}</small></header>
+          {groups.map((group) => (
+            <details key={group.name} className="bible-part" open={!!plan.next && group.books.includes(plan.next.book)}>
+              <summary><span>{group.name}</span><small>{count(readingsOf(group.books))}</small></summary>
+              <div className="book-list">
+                {group.books.map((book) => {
+                  const readings = books.get(book)!;
+                  const read = readings.filter((r) => r.read_on).length;
+                  return (
+                    <details key={book}>
+                      <summary>
+                        {book} <small>{read === readings.length ? "Done" : `${read}/${readings.length}`}</small>
+                        <progress max={readings.length} value={read} aria-hidden />
+                      </summary>
+                      <div className="chapters">
+                        {readings.map((r) => (
+                          <button
+                            key={r.id} aria-pressed={!!r.read_on} aria-label={`${book} ${r.chapter}`} disabled={save.isPending}
+                            onClick={() =>
+                              save.mutate({
+                                method: "POST", path: `/bible/plans/${plan.id}/mark`,
+                                body: { reading_ids: [r.id], read: !r.read_on },
+                              })
+                            }
+                          >
+                            {r.chapter}
+                          </button>
+                        ))}
+                      </div>
+                    </details>
+                  );
+                })}
               </div>
             </details>
-          );
-        })}
-      </div>
-      </section>
-        );
-      })}
+          ))}
+        </section>
+      ))}
     </section>
   );
 }
