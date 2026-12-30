@@ -126,7 +126,7 @@ export function LaunchCard() {
             : `in ${at.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}`}. No exact time yet.
         </p>
       )}
-      <small>Times from <a href="https://thespacedevs.com" target="_blank" rel="noreferrer">The Space Devs</a>. Launches often move.</small>
+      <small>From <a href="https://thespacedevs.com" target="_blank" rel="noreferrer">The Space Devs</a>. Often moves.</small>
     </section>
   );
 }

@@ -78,6 +78,29 @@ const Rain = ({ chance }: { chance: number | null }) => (
   <span className="rain">{!!chance && chance >= 10 && <><Droplet size={13} aria-hidden /><span className="sr-only">Chance of rain or snow </span>{chance}%</>}</span>
 );
 
+/** The coming days side by side, for the small card on Home. */
+const NextDays = ({ days }: { days: Forecast["days"] }) => (
+  <ul className="next-days">
+    {days.map((d) => {
+      const { words, icon: Icon } = sky(d.code);
+      return (
+        <li key={d.day}>
+          <small>{format(d.day, { weekday: "short" })}</small>
+          <Icon size={22} role="img" aria-label={words} />
+          <span><b>{deg(d.high)}</b> <span className="muted">{deg(d.low)}</span></span>
+          <Rain chance={d.rain} />
+        </li>
+      );
+    })}
+  </ul>
+);
+
+/** Beside the date in Home's banner, so it's the first thing on a phone too. */
+export function WeatherGlance() {
+  const now = useWeather().data?.places[0]?.forecast?.now;
+  return now ? <> · <a href="#weather">{deg(now.temp)}, {sky(now.code, now.is_day).words.toLowerCase()}</a></> : null;
+}
+
 /** On Home: right now, a tip and the next few days. Asks for a town until there is one. */
 export function WeatherCard() {
   const { data } = useWeather();
@@ -97,7 +120,7 @@ export function WeatherCard() {
     <section className="card">
       <header className="card-head"><h2>{place.name}</h2><a href="#weather">Weather</a></header>
       {place.alerts.map((a) => <p key={a.event} className="weather-alert"><TriangleAlert size={18} aria-hidden /> <a href="#weather">{a.event}</a></p>)}
-      {forecast ? <><Now forecast={forecast} />{tip && <p>{tip}</p>}<Days days={forecast.days.slice(0, 4)} /></>
+      {forecast ? <><Now forecast={forecast} />{tip && <p>{tip}</p>}<NextDays days={forecast.days.slice(1, 5)} /></>
         : <p className="muted">{place.failed ? "The forecast can't be reached right now." : "Getting the forecast…"}</p>}
     </section>
   );

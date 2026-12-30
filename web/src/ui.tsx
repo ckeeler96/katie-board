@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { type FormEvent, type ReactNode, useEffect, useId, useRef } from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { type ApiError, useSave } from "./api";
+import { addDays } from "./dates";
 import { hearts } from "./hearts";
 import { say, Toast } from "./toast";
 
@@ -141,6 +142,58 @@ export function Stepper(props: { unit: string; lastReached?: boolean; onStep: (b
       <button className="icon-button" aria-label={`Previous ${props.unit}`} onClick={() => props.onStep(-1)}><ChevronLeft /></button>
       {props.children}
       <button className="icon-button" aria-label={`Next ${props.unit}`} disabled={props.lastReached} onClick={() => props.onStep(1)}><ChevronRight /></button>
+    </div>
+  );
+}
+
+/** How far along something is, from 0 to 1. A finished ring gets a heart in the middle. */
+export function Ring(props: { share: number; text: string; label: string; heart?: boolean; color?: string }) {
+  const length = 2 * Math.PI * 42;
+  const share = Math.min(1, Math.max(0, props.share));
+  return (
+    <svg className="ring" viewBox="0 0 100 100" role="img" aria-label={props.label}>
+      <circle cx="50" cy="50" r="42" />
+      {share > 0 && <circle className="fill" cx="50" cy="50" r="42" style={props.color ? { stroke: props.color } : undefined} strokeDasharray={`${length * share} ${length}`} />}
+      {props.heart && share === 1
+        ? <path className="full" d="M50 70C34 58 28 51 28 42.5 28 36 33 31.5 39 31.5c4.5 0 8.5 2.3 11 6 2.5-3.7 6.5-6 11-6 6 0 11 4.5 11 11C72 51 66 58 50 70Z" />
+        : <text x="50" y="51">{props.text}</text>}
+    </svg>
+  );
+}
+
+/** The first few of a list, with the rest one tap away. Never hides just one. */
+export function Few<T>(props: { items: T[]; show?: number; row: (item: T) => ReactNode }) {
+  const [all, setAll] = useState(false);
+  const show = props.show ?? 4;
+  const hidden = props.items.length > show + 1 ? props.items.length - show : 0;
+  return (
+    <>
+      <ul className="list">{(hidden && !all ? props.items.slice(0, show) : props.items).map(props.row)}</ul>
+      {hidden > 0 && (
+        <button className="button small more-rows" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `${hidden} more`}</button>
+      )}
+    </>
+  );
+}
+
+/**
+ * An optional due date. The date box only appears once there is a date in it: Safari shows today's
+ * date in an empty one, which looks as if it were already filled in.
+ */
+export function DuePicker({ value, today, onChange }: { value: string; today: string; onChange: (value: string) => void }) {
+  const tomorrow = addDays(today, 1);
+  const [picking, setPicking] = useState(!!value && value !== today && value !== tomorrow);
+  const other = picking || (!!value && value !== today && value !== tomorrow);
+  const choices = [["No date", ""], ["Today", today], ["Tomorrow", tomorrow]];
+  return (
+    <div className="due" role="group" aria-label="Due (optional)">
+      {choices.map(([name, day]) => (
+        <button key={name} type="button" className="bubble" aria-pressed={!other && value === day}
+          onClick={() => { setPicking(false); onChange(day); }}>{name}</button>
+      ))}
+      <button type="button" className="bubble" aria-pressed={other}
+        onClick={() => { setPicking(true); if (!other) onChange(value || tomorrow); }}>Pick a date</button>
+      {other && <input type="date" aria-label="Due date" value={value} onChange={(e) => onChange(e.target.value)} />}
     </div>
   );
 }

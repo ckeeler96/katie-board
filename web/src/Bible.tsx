@@ -5,7 +5,7 @@ import { ExternalLink, Flame, Pencil, Plus, Settings2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { type Book, type Minutes, type Note, type Plan, type PlanDetail, type PlanPreview, type Reading, useGet, usePreview, useSave } from "./api";
 import { addDays, format, shortDay } from "./dates";
-import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form } from "./ui";
+import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form, Ring } from "./ui";
 
 /** The ESV is copyrighted, so chapters open on Crossway's own site. */
 const esvLink = (book: string, chapter: number) =>
@@ -130,7 +130,7 @@ function PlanView({ planId, today, children }: { planId: number; today: string; 
   return (
     <>
       <section className="card progress-card">
-        <Ring percent={plan.percent} />
+        <Ring share={plan.percent / 100} text={`${plan.percent}%`} label={`${plan.percent}% read`} />
         <div className="grow">
           <h2>{plan.name}</h2>
           <p>{plan.chapters_read.toLocaleString()} of {plural(plan.chapters_total, "chapter")}</p>
@@ -202,17 +202,6 @@ function PlanView({ planId, today, children }: { planId: number; today: string; 
       <Chapters plan={plan} />
       {editing && <EditPlan plan={plan} today={today} onClose={() => setEditing(false)} />}
     </>
-  );
-}
-
-function Ring({ percent }: { percent: number }) {
-  const length = 2 * Math.PI * 42;
-  return (
-    <svg className="ring" viewBox="0 0 100 100" role="img" aria-label={`${percent}% read`}>
-      <circle cx="50" cy="50" r="42" />
-      {percent > 0 && <circle className="fill" cx="50" cy="50" r="42" strokeDasharray={`${(length * percent) / 100} ${length}`} />}
-      <text x="50" y="51">{percent}%</text>
-    </svg>
   );
 }
 

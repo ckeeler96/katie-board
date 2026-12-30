@@ -3,7 +3,7 @@ import { lazy, Suspense, useRef, useState } from "react";
 import { type Groceries, useGet, useSave } from "./api";
 import { EventForm, blank } from "./Calendar";
 import { say } from "./toast";
-import { Dialog, Field, Form } from "./ui";
+import { Dialog, DuePicker, Field, Form } from "./ui";
 
 const TripForm = lazy(() => import("./Travel").then((m) => ({ default: m.TripForm })));
 
@@ -34,7 +34,7 @@ export function QuickAdd({ today }: { today: string }) {
         </Dialog>
       )}
       {open === "event" && <EventForm title="New event" initial={blank(today)} onClose={close} onSaved={() => say("Event added")} />}
-      {open === "todo" && <TodoAdd onClose={close} />}
+      {open === "todo" && <TodoAdd today={today} onClose={close} />}
       {open === "grocery" && <GroceryAdd onClose={close} />}
       {open === "trip" && (
         <Suspense fallback={null}><TripForm today={today} onClose={close} onSaved={() => say("Trip added")} /></Suspense>
@@ -44,7 +44,7 @@ export function QuickAdd({ today }: { today: string }) {
   );
 }
 
-function TodoAdd({ onClose }: { onClose: () => void }) {
+function TodoAdd({ today, onClose }: { today: string; onClose: () => void }) {
   const [title, setTitle] = useState("");
   const [due, setDue] = useState("");
   const save = useSave(() => { say("To-do added"); onClose(); });
@@ -53,7 +53,7 @@ function TodoAdd({ onClose }: { onClose: () => void }) {
       <Form submit="Add to-do" busy={save.isPending} error={save.error}
         onSubmit={() => save.mutate({ method: "POST", path: "/todos", body: { title, due: due || null } })}>
         <Field label="What"><input required autoFocus maxLength={200} autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
-        <Field label="Due (optional)"><input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></Field>
+        <div className="field"><span>Due (optional)</span><DuePicker today={today} value={due} onChange={setDue} /></div>
       </Form>
     </Dialog>
   );

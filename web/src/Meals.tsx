@@ -1,9 +1,12 @@
+import { DndContext, type DragEndEvent, MouseSensor, pointerWithin, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
+import { CSS } from "@dnd-kit/utilities";
 import { ListPlus, Pencil, Plus, Store as StoreIcon, X } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   type Groceries, type GroceryItem, type Meal, type PlannedMeal, type Slot, type Store, useGet, useSave,
 } from "./api";
 import { addDays, dayRange, format, longDay, toDate } from "./dates";
+import { say } from "./toast";
 import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form, Stepper } from "./ui";
 
 export const slots: { id: Slot; name: string }[] = [
@@ -55,6 +58,7 @@ export function MealsPage({ today }: { today: string }) {
 
 /* ---------- The week ---------- */
 
+const fingers = matchMedia("(pointer: coarse)").matches;
 type Target = { day: string; slot: Slot; entry?: PlannedMeal };
 
 function Week({ today, onShowList }: { today: string; onShowList: () => void }) {
@@ -64,8 +68,32 @@ function Week({ today, onShowList }: { today: string; onShowList: () => void }) 
   const last = addDays(first, 6);
   const plan = useGet<PlannedMeal[]>(`/meal-plan?from=${first}&to=${last}`);
   const shop = useSave<{ meals: number }>();
+  const [earlier, setEarlier] = useState(false); // on a phone, the week starts at today
+  // A moved meal shows in its new place at once, and stays movable while that saves.
+  const [moved, setMoved] = useState<Record<number, { day: string; slot: Slot }>>({});
+  const planned = (plan.data ?? []).map((m) => ({ ...m, ...moved[m.id] }));
+  const move = useSave(undefined, "meal-move");
+  // A short press-and-hold on touch screens keeps normal scrolling working.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
+  );
+  const drop = ({ active, over }: DragEndEvent) => {
+    const m = planned.find((x) => x.id === active.id);
+    const to = over?.data.current as { day: string; slot: Slot } | undefined;
+    if (!m || !to || (m.day === to.day && m.slot === to.slot)) return;
+    setMoved((now) => ({ ...now, [m.id]: to }));
+    const { title, meal_id, eating_out, people, guests } = m;
+    move.mutate(
+      { method: "PUT", path: `/meal-plan/${m.id}`, body: { ...to, eating_out, people, guests, ...(meal_id ? { meal_id } : { title }) } },
+      {
+        onSuccess: () => say(`${title} moved to ${format(to.day, { weekday: "long" })} ${to.slot}`),
+        onSettled: () => setMoved({}), // only runs for the newest move
+      },
+    );
+  };
   const waiting = plan.data?.filter((m) => m.to_shop && m.day >= today).length ?? 0;
-  const move = (days: number) => {
+  const turn = (days: number) => {
     shop.reset();
     setFirst(addDays(first, days));
   };
@@ -73,7 +101,7 @@ function Week({ today, onShowList }: { today: string; onShowList: () => void }) 
     <>
       <div className="step-head">
         <button className="button small" onClick={() => setFirst(thisWeek)}>Today</button>
-        <Stepper unit="week" onStep={(by) => move(by * 7)}><h2>{dayRange(first, last)}</h2></Stepper>
+        <Stepper unit="week" onStep={(by) => turn(by * 7)}><h2>{dayRange(first, last)}</h2></Stepper>
         {waiting > 0 && (
           <button
             className="button primary push" disabled={shop.isPending}
@@ -86,15 +114,23 @@ function Week({ today, onShowList }: { today: string; onShowList: () => void }) 
           <p className="push" role="status">On your list. <button className="button small" onClick={onShowList}>See groceries</button></p>
         )}
       </div>
-      <ErrorText error={plan.error ?? shop.error} />
-      <div className="week">
-        {Array.from({ length: 7 }, (_, i) => addDays(first, i)).map((day) => (
-          <section key={day} className="card" aria-label={longDay(day)} aria-current={day === today ? "date" : undefined}>
-            <h3>{format(day, { weekday: "short" })} <span className="number">{Number(day.slice(8))}</span></h3>
-            {slots.map((s) => {
-              const planned = plan.data?.filter((m) => m.day === day && m.slot === s.id) ?? [];
-              return (
-                <div key={s.id} className="slot">
+      <ErrorText error={plan.error ?? shop.error ?? move.error} />
+      {!!plan.data?.length && <p className="muted hint">{fingers ? "Press and hold a meal to move it. Tap it to change it." : "Drag a meal to move it. Click it to change it."}</p>}
+      {first === thisWeek && today !== first && (
+        <button className="button small earlier-button" aria-expanded={earlier} onClick={() => setEarlier(!earlier)}>
+          {earlier ? "Hide earlier days" : "Show earlier days"}
+        </button>
+      )}
+      <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragEnd={drop}>
+        <div className={earlier ? "week earlier" : "week"}>
+          {Array.from({ length: 7 }, (_, i) => addDays(first, i)).map((day) => (
+            <section
+              key={day} className={`card${first === thisWeek && day < today ? " gone" : ""}`}
+              aria-label={longDay(day)} aria-current={day === today ? "date" : undefined}
+            >
+              <h3>{format(day, { weekday: "short" })} <span className="number">{Number(day.slice(8))}</span></h3>
+              {slots.map((s) => (
+                <SlotBox key={s.id} day={day} slot={s.id}>
                   <header>
                     <small>{s.name}</small>
                     <button
@@ -104,22 +140,34 @@ function Week({ today, onShowList }: { today: string; onShowList: () => void }) 
                       <Plus size={16} />
                     </button>
                   </header>
-                  {planned.map((m) => (
-                    <button
-                      key={m.id} className={`planned-meal${m.eating_out ? " out" : ""}`}
-                      onClick={() => setTarget({ day, slot: s.id, entry: m })}
-                    >
-                      {m.title}{mealDetail(m) && <small>{mealDetail(m)}</small>}
-                    </button>
+                  {planned.filter((m) => m.day === day && m.slot === s.id).map((m) => (
+                    <PlannedCard key={m.id} meal={m} onTap={() => setTarget({ day, slot: s.id, entry: m })} />
                   ))}
-                </div>
-              );
-            })}
-          </section>
-        ))}
-      </div>
+                </SlotBox>
+              ))}
+            </section>
+          ))}
+        </div>
+      </DndContext>
       {target && <PlanForm target={target} onClose={() => setTarget(null)} />}
     </>
+  );
+}
+
+function SlotBox({ day, slot, children }: { day: string; slot: Slot; children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `${day} ${slot}`, data: { day, slot } });
+  return <div ref={setNodeRef} className={isOver ? "slot over" : "slot"}>{children}</div>;
+}
+
+function PlannedCard({ meal, onTap }: { meal: PlannedMeal; onTap: () => void }) {
+  const { listeners, setNodeRef, transform, isDragging } = useDraggable({ id: meal.id });
+  return (
+    <button
+      ref={setNodeRef} className={`planned-meal${meal.eating_out ? " out" : ""}${isDragging ? " dragging" : ""}`}
+      style={{ transform: CSS.Translate.toString(transform) }} onClick={onTap} {...listeners}
+    >
+      {meal.title}{mealDetail(meal) && <small>{mealDetail(meal)}</small>}
+    </button>
   );
 }
 
@@ -251,8 +299,8 @@ function GroceryList() {
     .map((g) => ({ ...g, items: toBuy.filter((i) => i.store_id === g.id) }))
     .filter((g) => g.items.length);
   return (
-    <div className="narrow stack">
-      <div className="row wrap">
+    <div className="grocery-page stack">
+      <div className="store-bar">
         {stores.length > 0 && (
           <div className="tabs">
             <button aria-pressed={!store} onClick={() => setOnly(null)}>Everything</button>

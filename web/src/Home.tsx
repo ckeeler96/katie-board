@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
-import { type CalendarItem, type Day, type Groceries, type Plan, type PlannedMeal, type Todo, type TravelMap, useGet } from "./api";
+import { Fragment, useEffect, useState } from "react";
+import { type CalendarItem, type Day, type Groceries, type Habit, type Plan, type PlannedMeal, type Todo, type TravelMap, useGet } from "./api";
 import { ReadingList } from "./Bible";
 import { ItemDialog, ItemRow, useItemDialog } from "./Calendar";
 import { addDays, covers, dayRange, longDay, shortDay } from "./dates";
@@ -9,8 +9,8 @@ import { mealDetail, openMealsAt, slots } from "./Meals";
 import { Mochi } from "./Mochi";
 import { OuraLine } from "./Oura";
 import { Concorde, LaunchCard, LaunchPad, useLiftoff } from "./Rocket";
-import { ErrorText } from "./ui";
-import { useFalling, WeatherCard } from "./Weather";
+import { ErrorText, Few } from "./ui";
+import { useFalling, WeatherCard, WeatherGlance } from "./Weather";
 
 function useNow() {
   const [now, setNow] = useState(() => new Date());
@@ -49,6 +49,7 @@ function Sky({ now, falling }: { now: Date; falling?: "rain" | "snow" }) {
   const y = 92 - Math.sin(t * Math.PI) * 58;
   return (
     <svg className={isDay ? "sky" : "sky night"} viewBox="0 0 400 150" preserveAspectRatio="xMidYMax slice" aria-hidden>
+      <g className="heavens">
       <circle className="glow" cx={x} cy={y} r="30" />
       <circle className="orb" cx={x} cy={y} r="19" />
       {isDay
@@ -56,6 +57,7 @@ function Sky({ now, falling }: { now: Date; falling?: "rain" | "snow" }) {
         : [[110, 30], [170, 52], [235, 18], [290, 60], [345, 28], [380, 62]].map(([cx, cy]) => (
             <path key={cx} className="star" transform={`translate(${cx} ${cy})`} d="M0-6Q1-1 6 0 1 1 0 6-1 1-6 0-1-1 0-6Z" />
           ))}
+      </g>
       <path className="hill-back" d="M0 112C60 82 118 88 176 106s128 20 224-18v64H0z" />
       <path className="hill-front" d="M0 130c70-20 132-8 200 2s136 0 200-18v38H0z" />
       {falling && Array.from({ length: 34 }, (_, i) => [(i * 53) % 400, (i * 37) % 128]).map(([x, y]) => falling === "rain"
@@ -82,12 +84,22 @@ export function HomePage({ name, today }: { name: string; today: string }) {
   const greeting = hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 17 ? "Good afternoon" : "Good evening";
   const items = (calendar.data ?? []).filter((i) => i.type !== "reading" && i.type !== "todo");
   const todays = items.filter((i) => covers(i, today));
-  const later = items.filter((i) => !covers(i, today)).slice(0, 6);
+  const later = items.filter((i) => !covers(i, today));
   const trip = travel.data?.next_trip;
   const habits = daily.data?.habits.filter((h) => h.that_day.scheduled) ?? [];
   const due = todos.data?.filter((t) => (t.done_on ? t.done_on === today : t.due && t.due <= today)) ?? [];
   const goals = habits.filter((h) => h.kind === "habit");
   const liftoff = useLiftoff(today, goals.filter((h) => h.that_day.done).length, goals.length);
+  const chapters = plans.data?.flatMap((p) => (p.finished ? [] : p.today.readings)).filter((r) => !r.read_on).length ?? 0;
+  const undone = (kind: Habit["kind"]) => habits.filter((h) => h.kind === kind && !h.that_day.done).length;
+  const left = [
+    { n: todays.length, word: "event", href: "#calendar" },
+    { n: chapters, word: "chapter", href: "#bible" },
+    { n: undone("habit"), word: "habit", href: "#daily" },
+    { n: undone("vitamin"), word: "vitamin", href: "#daily" },
+    { n: due.filter((t) => !t.done_on).length, word: "to-do", href: "#daily" },
+  ].filter((part) => part.n > 0);
+  const ready = calendar.data && plans.data && daily.data && todos.data;
   const toBuy = groceries.data?.items.filter((i) => !i.checked_at).length;
 
   return (
@@ -95,7 +107,14 @@ export function HomePage({ name, today }: { name: string; today: string }) {
       <section className="hero">
         <div>
           <h1>{greeting}, <span className="her-name">{name}</span></h1>
-          <p>{longDay(today)}</p>
+          <p>{longDay(today)}<WeatherGlance /></p>
+          {ready && (
+            <p className="glance">
+              {left.length ? left.map(({ n, word, href }, i) => (
+                <Fragment key={word}>{i ? " · " : "Today: "}<a href={href}>{n} {word}{n !== 1 && "s"}</a></Fragment>
+              )) : "All caught up for today."}
+            </p>
+          )}
           <OuraLine day={today} />
         </div>
         <Sky now={now} falling={falling} />
@@ -104,7 +123,8 @@ export function HomePage({ name, today }: { name: string; today: string }) {
         <Mochi night={isNight(now)} umbrella={!!falling} />
       </section>
       <ErrorText error={calendar.error ?? plans.error ?? travel.error ?? meals.error ?? groceries.error ?? daily.error ?? todos.error} />
-      <div className="home-grid">
+      {/* Everything about today on one screen: what's on, what to check off, and the world outside. */}
+      <div className="pane">
         <div className="stack">
           <section className="card">
             <header className="card-head">
@@ -112,11 +132,9 @@ export function HomePage({ name, today }: { name: string; today: string }) {
               <button className="button small" onClick={() => dialog.add(today)}><Plus size={16} /> Event</button>
             </header>
             {calendar.data && !todays.length && <p className="muted">Nothing on the calendar today.</p>}
-            <ul className="list">{todays.map((i) => <ItemRow key={key(i)} item={i} onOpen={dialog.open} />)}</ul>
+            <Few items={todays} row={(i) => <ItemRow key={key(i)} item={i} onOpen={dialog.open} />} />
             {later.length > 0 && <h3>Coming up</h3>}
-            <ul className="list">
-              {later.map((i) => <ItemRow key={key(i)} item={i} onOpen={dialog.open} when={shortDay(i.start)} />)}
-            </ul>
+            <Few items={later} show={2} row={(i) => <ItemRow key={key(i)} item={i} onOpen={dialog.open} when={shortDay(i.start)} />} />
           </section>
           <section className="card">
             <header className="card-head">
@@ -124,20 +142,10 @@ export function HomePage({ name, today }: { name: string; today: string }) {
               <a href="#daily">See all</a>
             </header>
             {todos.data && !due.length && <p className="muted">Nothing due today.</p>}
-            <ul className="list">{due.map((t) => <TodoRow key={t.id} todo={t} today={today} />)}</ul>
+            <Few items={due} row={(t) => <TodoRow key={t.id} todo={t} today={today} />} />
           </section>
-          {habits.length > 0 && (
-            <section className="card">
-              <header className="card-head">
-                <h2>Habits</h2>
-                <a href="#daily">{habits.filter((h) => h.that_day.done).length} of {habits.length}</a>
-              </header>
-              <ul className="list">{habits.map((h) => <HabitRow key={h.id} habit={h} day={today} />)}</ul>
-            </section>
-          )}
         </div>
         <div className="stack">
-          <WeatherCard />
           {plans.data?.map((plan) => (
             <section className="card" key={plan.id}>
               <header className="card-head">
@@ -152,6 +160,15 @@ export function HomePage({ name, today }: { name: string; today: string }) {
               <h2>Bible reading</h2>
               <p className="muted">Read through the Bible in a year, or study one book at a time.</p>
               <a className="button" href="#bible">Choose a plan</a>
+            </section>
+          )}
+          {habits.length > 0 && (
+            <section className="card">
+              <header className="card-head">
+                <h2>Habits</h2>
+                <a href="#daily">{habits.filter((h) => h.that_day.done).length} of {habits.length}</a>
+              </header>
+              <Few items={habits} row={(h) => <HabitRow key={h.id} habit={h} day={today} />} />
             </section>
           )}
           <section className="card">
@@ -171,19 +188,20 @@ export function HomePage({ name, today }: { name: string; today: string }) {
               )))}
             </ul>
           </section>
+        </div>
+        <div className="stack outside">
+          <WeatherCard />
           <section className="card trip-card">
             {trip ? (
               <>
-                <h2>{trip.name}</h2>
-                <p className="big">{trip.days_until} <span>{trip.days_until === 1 ? "day" : "days"} to go</span></p>
-                <p className="muted">{dayRange(trip.start_date, trip.end_date)}</p>
-                <a className="button" href="#travel">See the trip</a>
+                <header className="card-head"><h2>{trip.name}</h2><a href="#travel">See the trip</a></header>
+                <p className="row"><span className="big">{trip.days_until}</span>
+                  <span>{trip.days_until === 1 ? "day" : "days"} to go<small>{dayRange(trip.start_date, trip.end_date)}</small></span></p>
               </>
             ) : (
               <>
-                <h2>Next trip</h2>
+                <header className="card-head"><h2>Next trip</h2><a href="#travel">Plan a trip</a></header>
                 <p className="muted">Add a trip to start the countdown.</p>
-                <a className="button" href="#travel">Plan a trip</a>
               </>
             )}
           </section>

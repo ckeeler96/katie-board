@@ -5,7 +5,7 @@ import { addDays, format, longDay, shortDay } from "./dates";
 import { MochiAsleep } from "./Mochi";
 import { OuraCard } from "./Oura";
 import { useLiftoff } from "./Rocket";
-import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form, Stepper } from "./ui";
+import { Check, Choice, DeleteButton, Dialog, DuePicker, ErrorText, Field, Form, Ring, Stepper } from "./ui";
 
 const MOODS = ["Rough", "Low", "Okay", "Good", "Great"];
 const FACES = [Frown, Annoyed, Meh, Smile, Laugh];
@@ -29,6 +29,7 @@ export function DailyPage({ today }: { today: string }) {
         </Stepper>
       </header>
       <ErrorText error={data.error} />
+      {data.data && <Rings data={data.data} />}
       <div className="home-grid">
         <div className="stack">
           {data.data && <Habits title="Habits" kind="habit" data={data.data} />}
@@ -44,6 +45,29 @@ export function DailyPage({ today }: { today: string }) {
         )}
       </div>
     </>
+  );
+}
+
+/** The day in one look. A ring closes when that part of the day is done. */
+function Rings({ data }: { data: Day }) {
+  const count = (kind: Habit["kind"]) => {
+    const due = data.habits.filter((h) => h.kind === kind && h.that_day.scheduled);
+    return { done: due.filter((h) => h.that_day.done).length, total: due.length };
+  };
+  const rings = [
+    { name: "Habits", ...count("habit"), color: undefined },
+    { name: "Vitamins", ...count("vitamin"), color: "var(--ring-2)" },
+    { name: "Water", done: data.water, total: data.water_goal, color: "var(--water)" },
+  ].filter((r) => r.total > 0);
+  return (
+    <section className="card rings" aria-label="Progress">
+      {rings.map((r) => (
+        <div key={r.name}>
+          <Ring heart share={r.done / r.total} text={`${r.done}/${r.total}`} color={r.color} label={`${r.name}: ${r.done} of ${r.total}`} />
+          <span>{r.name}</span>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -362,9 +386,11 @@ function Todos({ today }: { today: string }) {
   const [title, setTitle] = useState("");
   const [due, setDue] = useState("");
   const [editing, setEditing] = useState<Todo | null>(null);
+  const [added, setAdded] = useState(0);
   const add = useSave(() => {
     setTitle("");
     setDue("");
+    setAdded((n) => n + 1);
   });
   const open = todos.data?.filter((t) => !t.done_on) ?? [];
   const done = todos.data?.filter((t) => t.done_on) ?? [];
@@ -379,8 +405,8 @@ function Todos({ today }: { today: string }) {
         }}
       >
         <input required maxLength={200} aria-label="New to-do" placeholder="Add something to do" autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <input type="date" aria-label="Due (optional)" value={due} onChange={(e) => setDue(e.target.value)} />
         <button className="button primary" aria-label="Add to-do" disabled={add.isPending}><Plus size={18} /></button>
+        {(title || due) && <DuePicker key={added} today={today} value={due} onChange={setDue} />}
       </form>
       <ErrorText error={add.error ?? todos.error} />
       {todos.data && !open.length && (
@@ -393,7 +419,7 @@ function Todos({ today }: { today: string }) {
           <ul className="list">{done.map((t) => <TodoRow key={t.id} todo={t} today={today} onEdit={setEditing} />)}</ul>
         </details>
       )}
-      {editing && <TodoForm todo={editing} onClose={() => setEditing(null)} />}
+      {editing && <TodoForm todo={editing} today={today} onClose={() => setEditing(null)} />}
     </section>
   );
 }
@@ -419,7 +445,7 @@ export function TodoRow({ todo, today, onEdit }: { todo: Todo; today: string; on
   );
 }
 
-function TodoForm({ todo, onClose }: { todo: Todo; onClose: () => void }) {
+function TodoForm({ todo, today, onClose }: { todo: Todo; today: string; onClose: () => void }) {
   const [form, setForm] = useState({ title: todo.title, notes: todo.notes, due: todo.due ?? "" });
   const save = useSave(onClose);
   const path = `/todos/${todo.id}`;
@@ -431,7 +457,7 @@ function TodoForm({ todo, onClose }: { todo: Todo; onClose: () => void }) {
         extra={<DeleteButton busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />}
       >
         <Field label="What"><input required maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
-        <Field label="Due" hint="Shows on Home and the calendar"><input type="date" value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} /></Field>
+        <div className="field"><span>Due</span><DuePicker today={today} value={form.due} onChange={(due) => setForm({ ...form, due })} /><small>Shows on Home and the calendar</small></div>
         <Field label="Notes"><textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
       </Form>
     </Dialog>
