@@ -30,7 +30,7 @@ function words(r: Reminder) {
 
 /** What's due now, over whatever page is open. It stays until it's answered, on every device. */
 export function Reminders() {
-  const due = useGet<Reminder[]>("/reminders", { refetchInterval: 15_000, refetchIntervalInBackground: true }).data;
+  const due = useGet<Reminder[]>("/reminders", { refetchInterval: 30_000, refetchIntervalInBackground: true }).data;
   useEffect(() => {
     // A snoozed one that comes back counts as new.
     const keys = due?.map((r) => r.key) ?? [];

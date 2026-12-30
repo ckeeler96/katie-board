@@ -4,6 +4,7 @@ WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app app
+RUN python -m app.towns
 RUN useradd --uid 1000 katie
 USER katie
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

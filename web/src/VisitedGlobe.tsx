@@ -1,26 +1,21 @@
-import { geoCentroid, geoContains, geoDistance, geoOrthographic, geoPath } from "d3-geo";
+import { geoContains, geoDistance, geoOrthographic, geoPath } from "d3-geo";
 import { MapPin, Minus, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import isoCountries from "i18n-iso-countries";
-import { feature } from "topojson-client";
-import atlas from "us-atlas/states-10m.json";
 import { type Status, type TravelMap, useSave } from "./api";
-import { graticule, world } from "./Globe";
+import { drawing, FRAME_MS, graticule, type Point, states, trace, watchSeen, world } from "./shapes";
 import { Mochi } from "./Mochi";
 import { still, useLiftoff } from "./Rocket";
 import { countryName } from "./Towns";
 import { ErrorText } from "./ui";
 
-type Point = [number, number]; // longitude, latitude
 type Mark = Status | "no" | null;
 
 const DC = "US-11";
-const states = (feature(atlas, atlas.objects.states) as GeoJSON.FeatureCollection).features
-  .filter((s) => Number(s.id) <= 56) // territories are on the map as countries of their own
-  .map((shape) => ({ shape, code: `US-${shape.id}`, name: String(shape.properties?.name), center: geoCentroid(shape) as Point }))
-  .sort((a, b) => a.name.localeCompare(b.name));
-const stateNames = Object.fromEntries(states.map((s) => [s.code, s.name]));
-const lands = world.filter((w) => w.code !== "US").map((w) => ({ ...w, center: geoCentroid(w.shape) as Point }));
+const usa = states.map((s) => ({ name: s.name, code: s.code! }));
+const stateNames = Object.fromEntries(usa.map((s) => [s.code, s.name]));
+const lands = world.filter((w) => w.code !== "US");
+const everything = [...lands, ...states];
 const countries = [...Object.keys(isoCountries.getAlpha2Codes()), "XK"].filter((c, i, all) => c !== "US" && all.indexOf(c) === i)
   .map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name));
 const nameOf = (code: string) => stateNames[code] ?? countryName(code);
@@ -28,7 +23,7 @@ const plain = (text: string) => text.normalize("NFD").replace(/[^\p{L}\p{N} ]/gu
 
 /** The state or country at a point. Next to an island too small to hit, the island counts. */
 function placeAt(p: Point, near: number) {
-  const hit = states.find((s) => geoContains(s.shape, p)) ?? lands.find((l) => l.code && geoContains(l.shape, p));
+  const hit = [...states, ...lands].find((l) => l.code && geoDistance(l.center, p) <= l.reach && geoContains(l.fine, p));
   if (hit) return hit.code;
   const close = lands.filter((l) => l.code).map((l) => ({ code: l.code, away: geoDistance(l.center, p) })).sort((a, b) => a.away - b.away)[0];
   return close.away < near ? close.code : undefined;
@@ -43,8 +38,8 @@ function statesFromTrips(map: TravelMap) {
   ].filter((p) => p.country === "US");
   const found: Record<string, Status> = {};
   for (const stop of stops) {
-    const state = states.find((s) => geoContains(s.shape, [stop.lon, stop.lat]));
-    if (state && found[state.code] !== "been") found[state.code] = stop.status;
+    const state = states.find((s) => geoContains(s.fine, [stop.lon, stop.lat]))?.code;
+    if (state && found[state] !== "been") found[state] = stop.status;
   }
   return found;
 }
@@ -70,11 +65,11 @@ export function VisitedGlobe({ map, onPin }: { map: TravelMap; onPin: () => void
     save.mutate({ method: "PUT", path: `/travel/visited/${code}`, body: { status: mark } }, { onSettled: () => setMarked({}) }); // only runs for the newest tap
   };
 
-  const seen = states.filter((s) => s.code !== DC && status(s.code) === "been").length;
-  const statesBeen = states.some((s) => status(s.code) === "been");
+  const seen = usa.filter((s) => s.code !== DC && status(s.code) === "been").length;
+  const statesBeen = usa.some((s) => status(s.code) === "been");
   const abroad = countries.filter((c) => status(c.code));
   const been = abroad.filter((c) => status(c.code) === "been").length + (statesBeen || fromTrips.US === "been" ? 1 : 0);
-  const wanted = abroad.filter((c) => status(c.code) === "planned").length + states.filter((s) => status(s.code) === "planned").length;
+  const wanted = abroad.filter((c) => status(c.code) === "planned").length + usa.filter((s) => status(s.code) === "planned").length;
   const liftoff = useLiftoff("states", seen, 50);
   const words = plain(search.trim());
   const found = words ? countries.filter((c) => plain(c.name).includes(words)).slice(0, 14) : abroad;
@@ -125,7 +120,7 @@ export function VisitedGlobe({ map, onPin }: { map: TravelMap; onPin: () => void
         <div className="bubbles">{found.map((c) => chip(c.code, c.name))}</div>
         {words && !found.length && <p className="muted">No country by that name.</p>}
         <h3>US states</h3>
-        <div className="bubbles">{states.map((s) => chip(s.code, s.name))}</div>
+        <div className="bubbles">{usa.map((s) => chip(s.code, s.name))}</div>
       </section>
       {liftoff}
     </>
@@ -139,7 +134,11 @@ function Spinning(props: { pins: Point[]; status: (code: string) => Status | und
   const latest = useRef(props);
   latest.current = props;
   const dirty = useRef(true);
-  dirty.current = true; // every render may have changed a colour
+  const wake = useRef(() => {});
+  useEffect(() => { // every render may have changed a colour
+    dirty.current = true;
+    wake.current();
+  });
 
   useEffect(() => {
     const element = canvas.current!;
@@ -151,17 +150,19 @@ function Spinning(props: { pins: Point[]; status: (code: string) => Status | und
     let speed: Point = [0, 0]; // degrees a millisecond, left over from a flick
     let idle = !still();
     const rest = performance.now() + 30_000; // then it stops, to save the battery
-    let [frame, last, width, theme] = [0, performance.now(), 0, ""];
+    let [last, width, theme] = [performance.now(), 0, ""];
     const fingers = new Map<number, Point>();
     let press: { x: number; y: number; at: number } | null = null;
     let [moved, spread] = [0, 0];
+    let [changedAt, rough] = [0, false];
+    const view = watchSeen(element);
 
     const place = () => {
       const size = element.clientWidth;
       projection.translate([size / 2, size / 2]).scale((size / 2 - 6) * zoom).rotate([-lon, -lat]);
       return size;
     };
-    const draw = () => {
+    const draw = (moving: boolean) => {
       const color = (name: string) => css.getPropertyValue(name).trim();
       const size = place();
       const ratio = window.devicePixelRatio || 1;
@@ -182,14 +183,12 @@ function Spinning(props: { pins: Point[]; status: (code: string) => Status | und
       context.stroke();
       context.strokeStyle = sea;
       context.lineWidth = 0.8;
-      for (const { shape, code } of [...lands, ...states]) {
+      trace(everything, path, context, { center: [lon, lat], zoom, moving }, ({ code }) => {
         const status = code && latest.current.status(code);
-        context.beginPath();
-        path(shape);
         context.fillStyle = status ? colors[status] : land;
         context.fill();
         context.stroke();
-      }
+      });
       for (const pin of latest.current.pins) {
         const xy = geoDistance(pin, [lon, lat]) < Math.PI / 2 - 0.02 && projection(pin);
         if (!xy) continue;
@@ -208,7 +207,8 @@ function Spinning(props: { pins: Point[]; status: (code: string) => Status | und
       dirty.current = true;
     };
     const tick = (now: number) => {
-      frame = requestAnimationFrame(tick);
+      if (!view.seen) return false;
+      if (!fingers.size && now - last < FRAME_MS) return true;
       const step = Math.min(now - last, 100);
       last = now;
       if (!fingers.size) {
@@ -226,13 +226,19 @@ function Spinning(props: { pins: Point[]; status: (code: string) => Status | und
         dirty.current = true;
       }
       const look = document.documentElement.dataset.theme ?? "";
-      if (!dirty.current && width === element.clientWidth && look === theme) return; // nothing changed: save the battery
-      [dirty.current, width, theme] = [false, element.clientWidth, look];
-      draw();
+      // Rough while it moves; once it has been still for a moment, one more picture with every detail.
+      const changed = dirty.current || width !== element.clientWidth || look !== theme;
+      if (changed) changedAt = now;
+      else if (!rough) return fingers.size > 0; // nothing changed: save the battery
+      else if (now - changedAt < 150) return true;
+      [dirty.current, width, theme, rough] = [false, element.clientWidth, look, changed];
+      draw(changed);
+      return true;
     };
     zoomBy.current = (factor) => {
       idle = false;
       aim = Math.min(12, Math.max(1, aim * factor));
+      wake.current();
     };
 
     const apart = () => {
@@ -245,6 +251,7 @@ function Spinning(props: { pins: Point[]; status: (code: string) => Status | und
       fingers.set(e.pointerId, [e.clientX, e.clientY]);
       idle = false;
       speed = [0, 0];
+      wake.current();
       if (fingers.size === 1) [press, moved] = [{ x: e.clientX, y: e.clientY, at: performance.now() }, 0];
       else [press, spread] = [null, apart()]; // two fingers: a pinch, never a tap
     };
@@ -288,14 +295,19 @@ function Spinning(props: { pins: Point[]; status: (code: string) => Status | und
       e.preventDefault();
       idle = false;
       aim = Math.min(12, Math.max(1, aim * Math.exp(-e.deltaY / 100)));
+      wake.current();
     };
     element.addEventListener("pointerdown", down);
     element.addEventListener("pointermove", move);
     element.addEventListener("pointerup", up);
     element.addEventListener("pointercancel", up);
     element.addEventListener("wheel", wheel, { passive: false });
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame); // the listeners go with the canvas
+    const loop = drawing(tick);
+    wake.current = loop.wake;
+    return () => { // the listeners go with the canvas
+      loop.stop();
+      view.stop();
+    };
   }, []);
 
   return (

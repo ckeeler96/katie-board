@@ -6,7 +6,7 @@ from zoneinfo import available_timezones
 from fastapi import Depends, FastAPI
 from pydantic import AfterValidator
 
-from . import auth, backup, bible, books, care, daily, db, events, focus, food, goals, launches, oura, planning, reminders, towns, travel, undo, weather
+from . import auth, backup, bible, books, care, daily, db, events, focus, food, goals, launches, oura, planning, reminders, travel, undo, weather
 from .common import Body, Title, save_setting, setting, today
 
 
@@ -27,7 +27,6 @@ async def lifespan(_: FastAPI):
             save_setting(conn, "timezone", "America/New_York")
             save_setting(conn, "display_name", "Katie")
     travel.airports()  # load now so the first request is fast
-    towns.search("load")
     stop = threading.Event()
     threading.Thread(target=oura.keep_checking, args=[stop], daemon=True).start()
     yield

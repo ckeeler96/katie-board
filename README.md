@@ -80,7 +80,7 @@ esv.org only when clicked.
 
 Everything Katie enters is in the `data` folder here, outside the containers. Updating, rebuilding or
 removing the containers doesn't touch it, and Git ignores it, so `git pull` doesn't either. When an
-update needs to change the database, a copy goes into `data/before-updates` first.
+update needs to change the database, a copy goes into `data/before-updates` first. The five newest copies are kept.
 
 **Don't delete or move the `data` folder**, and don't run `git clean -x`, which deletes it.
 

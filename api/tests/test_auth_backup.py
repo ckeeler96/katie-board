@@ -116,3 +116,16 @@ def test_updates_keep_data_and_save_a_copy_first(api, monkeypatch, tmp_path):
     assert copy.execute("SELECT name FROM trips").fetchone() == ("Keep",)
     assert copy.execute("PRAGMA user_version").fetchone() == (before,)
     copy.close()
+
+
+def test_only_the_newest_copies_from_updates_are_kept(api, monkeypatch, tmp_path):
+    folder = tmp_path / "before-updates"
+    folder.mkdir()
+    names = [f"katie-board-v{v}-2026-12-{20 + v}-120000.db" for v in range(1, 11)]
+    for name in [*names, "something-of-hers.txt"]:
+        (folder / name).write_text("x")
+    monkeypatch.setattr(db, "MIGRATIONS", [*db.MIGRATIONS, "ALTER TABLE trips ADD COLUMN extra TEXT"])
+    db.migrate()
+    left = {f.name for f in folder.iterdir()}
+    assert len(left) == 6 and "something-of-hers.txt" in left
+    assert set(names[:6]).isdisjoint(left) and len(left - set(names)) == 2

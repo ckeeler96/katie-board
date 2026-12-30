@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+KEEP_COPIES = 5  # made before updates
 MIGRATIONS = [
     """
     CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);
@@ -342,6 +343,8 @@ def _keep_copy(conn: sqlite3.Connection, version: int) -> None:
         conn.backup(copy)
     finally:
         copy.close()
+    for old in sorted(folder.glob("katie-board-v*.db"), key=lambda f: f.name.partition("-20")[2])[:-KEEP_COPIES]:
+        old.unlink()
 
 
 def insert(conn, table: str, values: dict) -> int:

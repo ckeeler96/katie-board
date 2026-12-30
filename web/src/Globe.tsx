@@ -1,21 +1,12 @@
-import { geoCentroid, geoDistance, geoGraticule10, geoInterpolate, geoOrthographic, geoPath } from "d3-geo";
-import isoCountries from "i18n-iso-countries";
+import { geoCentroid, geoDistance, geoInterpolate, geoOrthographic, geoPath } from "d3-geo";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { feature, mesh } from "topojson-client";
-import states from "us-atlas/states-10m.json";
-import atlas from "world-atlas/countries-50m.json";
 import type { Live, Status, TravelMap } from "./api";
 import { format } from "./dates";
+import { drawing, FRAME_MS, graticule, type Point, states, trace, watchSeen, world } from "./shapes";
 
-type Point = [number, number]; // longitude, latitude
 type Route = { key: string; flight?: number; points: Point[]; names: string[]; day: string; status: Status; title: string };
 
-export const world = (feature(atlas, atlas.objects.countries) as GeoJSON.FeatureCollection).features
-  // A country without a number in the map data (such as Somaliland) is drawn but can't be coloured.
-  .map((shape) => ({ shape, code: shape.id ? isoCountries.numericToAlpha2(String(shape.id)) : shape.properties?.name === "Kosovo" ? "XK" : undefined }));
-export const graticule = geoGraticule10();
-const stateLines = mesh(states, states.objects.states, (a, b) => a !== b);
 const HOME: Point = [-90, 32];
 const FLIGHT_MS = 7000;
 const MAX_ZOOM = 9;
@@ -88,8 +79,9 @@ export function Globe({ map, live, onShow, only, onAll }: Props) {
   const go = (by: number) => setIndex((turn + by + tour.length) % tour.length);
 
   // The drawing loop reads the latest values from here, so it never has to restart.
-  const scene = useRef({ map, routes, flying, current, paused, airborne: !!airborne, touring: tour.length > 1 });
-  scene.current = { map, routes, flying, current, paused, airborne: !!airborne, touring: tour.length > 1 };
+  const now = { map, routes, flying, current, paused, only, airborne: !!airborne, touring: tour.length > 1, atEnd: turn >= tour.length - 1 };
+  const scene = useRef(now);
+  scene.current = now;
 
   useEffect(() => {
     const element = canvas.current!;
@@ -101,11 +93,15 @@ export function Globe({ map, live, onShow, only, onAll }: Props) {
     let progress = 0.5;
     let shown: string | undefined;
     let last = performance.now();
-    let frame = 0;
     let dragging: { x: number; y: number } | null = null;
     let heldUntil = 0;
     let drawn = "";
     let drawnMap: TravelMap | null = null;
+    let drawnAt = 0;
+    let drawnRough = false;
+    let playedAll = false; // every trip has had its turn: rest on the first one
+    let played: string[] | undefined;
+    const view = watchSeen(element);
 
     const css = getComputedStyle(document.documentElement);
     const color = (name: string) => css.getPropertyValue(name).trim();
@@ -194,7 +190,7 @@ export function Globe({ map, live, onShow, only, onAll }: Props) {
       });
     };
 
-    const draw = () => {
+    const draw = (moving: boolean) => {
       const { map, routes, flying, current } = scene.current;
       const size = element.clientWidth;
       const ratio = window.devicePixelRatio || 1;
@@ -219,23 +215,18 @@ export function Globe({ map, live, onShow, only, onAll }: Props) {
       context.strokeStyle = color("--globe-grid");
       context.lineWidth = 0.5;
       context.stroke();
-      for (const { shape, code } of world) {
-        const status = code && map.countries[code];
-        context.beginPath();
-        path(shape);
-        context.fillStyle = color(status ? `--${status}` : "--globe-land");
+      const look = { center: center!, zoom, moving };
+      const paints = { been: color("--been"), planned: color("--planned"), none: color("--globe-land") };
+      context.strokeStyle = color("--globe-sea");
+      context.lineWidth = 0.5;
+      trace(world, path, context, look, ({ code }) => {
+        context.fillStyle = paints[(code && map.countries[code]) || "none"];
         context.fill();
-        context.strokeStyle = color("--globe-sea");
-        context.lineWidth = 0.5;
         context.stroke();
-      }
+      });
       if (zoom > 1.5) {
-        context.beginPath();
-        path(stateLines);
-        context.strokeStyle = color("--globe-sea");
         context.globalAlpha = Math.min(1, zoom - 1.5) * 0.6;
-        context.lineWidth = 0.8;
-        context.stroke();
+        trace(states, path, context, look, () => context.stroke());
         context.globalAlpha = 1;
       }
       for (const route of routes) {
@@ -265,7 +256,8 @@ export function Globe({ map, live, onShow, only, onAll }: Props) {
     };
 
     const tick = (now: number) => {
-      frame = requestAnimationFrame(tick);
+      if (!view.seen) return false;
+      if (!dragging && now - last < FRAME_MS) return true;
       const step = Math.min(now - last, 100);
       last = now;
       const s = scene.current;
@@ -274,39 +266,51 @@ export function Globe({ map, live, onShow, only, onAll }: Props) {
         progress = s.paused ? 0.5 : 0;
         heldUntil = 0;
       }
-      const view = s.flying[0]?.position
+      if (s.only !== played) [played, playedAll] = [s.only, false];
+      const goal = s.flying[0]?.position
         ? { center: at(s.flying[0].position), zoom: 1 }
         : s.current ? viewOf(s.current) : { center: HOME, zoom: 1 };
-      const target = view.center;
+      const target = goal.center;
       if (!center) {
         center = [target[0], target[1]];
-        zoom = view.zoom;
+        zoom = goal.zoom;
       }
       if (!dragging && now > heldUntil) {
         const ease = s.paused ? 1 : 1 - Math.exp(-step / 500);
         const turn = ((target[0] - center[0] + 540) % 360) - 180;
         center = [center[0] + turn * ease, center[1] + (target[1] - center[1]) * ease];
-        zoom += (view.zoom - zoom) * ease;
+        zoom += (goal.zoom - zoom) * ease;
       }
       if (!s.paused && !s.airborne && s.current) {
         progress += step / FLIGHT_MS;
-        if (progress > 1.15) {
+        if (playedAll && progress >= 0.5) {
+          playedAll = false;
+          progress = 0.5;
+          setPaused(true);
+        } else if (progress > 1.15) {
           progress = 0;
-          if (s.touring) setIndex((i) => i + 1);
+          playedAll = s.atEnd;
+          if (s.touring) setIndex((i) => (s.atEnd ? 0 : i + 1));
         }
       }
       // Nothing moved: save the battery.
       const state = [center.map((c) => c.toFixed(3)), zoom.toFixed(3), progress.toFixed(4), element.clientWidth, devicePixelRatio,
         document.documentElement.dataset.theme].join();
-      if (state !== drawn || s.map !== drawnMap || s.flying.length) {
-        draw();
+      // Rough while it moves; once it has been still for a moment, one more picture with every detail.
+      const changed = state !== drawn;
+      if (changed) drawnAt = now;
+      if (changed || s.map !== drawnMap || (drawnRough && now - drawnAt > 150)) {
+        draw(changed);
+        drawnRough = changed;
         drawn = state;
         drawnMap = s.map;
       }
+      return !s.paused || !!dragging || drawnRough;
     };
 
     const down = (e: PointerEvent) => {
       dragging = { x: e.clientX, y: e.clientY };
+      loop.wake();
       element.setPointerCapture(e.pointerId);
     };
     const move = (e: PointerEvent) => {
@@ -327,9 +331,10 @@ export function Globe({ map, live, onShow, only, onAll }: Props) {
     element.addEventListener("pointermove", move);
     element.addEventListener("pointerup", up);
     element.addEventListener("pointercancel", up);
-    frame = requestAnimationFrame(tick);
+    const loop = drawing(tick);
     return () => {
-      cancelAnimationFrame(frame);
+      loop.stop();
+      view.stop();
       element.removeEventListener("pointerdown", down);
       element.removeEventListener("pointermove", move);
       element.removeEventListener("pointerup", up);

@@ -80,7 +80,7 @@ export function App() {
   const [page, setPage] = useState(pageFromHash);
   const [more, setMore] = useState(false);
   useLaptopClock(settings.data);
-  const oura = useGet<OuraStatus>("/oura", { refetchInterval: 60_000, enabled: !!settings.data }).data;
+  const oura = useGet<OuraStatus>("/oura", { refetchInterval: 5 * 60_000, enabled: !!settings.data }).data;
   // The Oura tab shows up once the ring is connected, and stays while there are numbers to look at.
   const shown = pages.filter((p) => p.id !== "oura" || oura?.connected || !!oura?.days_saved);
 
