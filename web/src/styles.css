@@ -294,7 +294,7 @@ summary { cursor: pointer; font-weight: 600; }
 .reading-order li > span { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; } .reading-order small { display: block; font-weight: 400; }
 .reading-order select { width: 62px; min-height: 40px; margin-right: 8px; font-weight: 700; } .reading-order :disabled { opacity: .3; }
 .book-picker { display: grid; gap: 14px; } .book-picker + .form-actions { --foot: 24px; position: sticky; bottom: calc(-1 * var(--foot)); margin: 12px 0 calc(-1 * var(--foot)); padding: 10px 0 var(--foot); background: var(--card); } p + .book-picker { margin-top: 14px; } .book-picker section { display: grid; gap: 12px; } .book-picker h3 { margin: 0; font-size: 1.15rem; } .book-picker h4 { margin: 0 0 6px; font: inherit; font-weight: 650; color: var(--muted); }
-.book-picker + .form-actions { z-index: 1; } dialog:has(> .book-picker) { width: min(760px, calc(100vw - 24px)); }
+.book-picker + .form-actions { z-index: 1; } @media (min-width: 761px) { dialog:has(> .book-picker) { width: 760px; } }
 .book-picker div > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
 .book-picker button { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 4px 6px 7px; border: 0; border-radius: 14px; background: var(--tint); font-size: .94rem; font-weight: 550; text-align: left; touch-action: manipulation; }
 .book-picker b { flex: none; display: grid; place-items: center; width: 27px; height: 27px; border: 2px solid var(--edge, currentColor); border-radius: 50%; font-size: .82rem; }
