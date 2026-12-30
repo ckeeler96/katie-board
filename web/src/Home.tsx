@@ -10,6 +10,7 @@ import { Mochi } from "./Mochi";
 import { OuraLine } from "./Oura";
 import { Concorde, LaunchCard, LaunchPad, useLiftoff } from "./Rocket";
 import { ErrorText } from "./ui";
+import { useFalling, WeatherCard } from "./Weather";
 
 function useNow() {
   const [now, setNow] = useState(() => new Date());
@@ -39,7 +40,7 @@ const TULIPS = Array.from({ length: 15 }, (_, i) => ({
 const isNight = (now: Date) => now.getHours() < 6 || now.getHours() >= 21;
 
 /** The sun crosses the tulip field from 6 am to 9 pm; the moon and stars are out the rest of the time. */
-function Sky({ now }: { now: Date }) {
+function Sky({ now, falling }: { now: Date; falling?: "rain" | "snow" }) {
   const hour = now.getHours() + now.getMinutes() / 60;
   const day = (hour - 6) / 15;
   const isDay = !isNight(now);
@@ -57,6 +58,9 @@ function Sky({ now }: { now: Date }) {
           ))}
       <path className="hill-back" d="M0 112C60 82 118 88 176 106s128 20 224-18v64H0z" />
       <path className="hill-front" d="M0 130c70-20 132-8 200 2s136 0 200-18v38H0z" />
+      {falling && Array.from({ length: 34 }, (_, i) => [(i * 53) % 400, (i * 37) % 128]).map(([x, y]) => falling === "rain"
+        ? <path key={x} className="drop" d={`M${x} ${y}l-3 9`} />
+        : <circle key={x} className="flake" cx={x} cy={y} r={1.6 + (x % 3) * 0.5} />)}
       {TULIPS.map((tulip) => <Tulip key={tulip.x} {...tulip} />)}
     </svg>
   );
@@ -64,6 +68,7 @@ function Sky({ now }: { now: Date }) {
 
 export function HomePage({ name, today }: { name: string; today: string }) {
   const now = useNow();
+  const falling = useFalling();
   const calendar = useGet<CalendarItem[]>(`/calendar?from=${today}&to=${addDays(today, 14)}`);
   const plans = useGet<Plan[]>("/bible/plans");
   const travel = useGet<TravelMap>("/travel/map");
@@ -93,10 +98,10 @@ export function HomePage({ name, today }: { name: string; today: string }) {
           <p>{longDay(today)}</p>
           <OuraLine day={today} />
         </div>
-        <Sky now={now} />
+        <Sky now={now} falling={falling} />
         <Concorde />
         <LaunchPad />
-        <Mochi night={isNight(now)} />
+        <Mochi night={isNight(now)} umbrella={!!falling} />
       </section>
       <ErrorText error={calendar.error ?? plans.error ?? travel.error ?? meals.error ?? groceries.error ?? daily.error ?? todos.error} />
       <div className="home-grid">
@@ -132,6 +137,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
           )}
         </div>
         <div className="stack">
+          <WeatherCard />
           {plans.data?.map((plan) => (
             <section className="card" key={plan.id}>
               <header className="card-head">

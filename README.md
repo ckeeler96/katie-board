@@ -2,7 +2,7 @@
 
 A private, self-hosted life dashboard. It runs on a Mac in Docker and is used from a web browser.
 
-**Ready now:** Home, Daily, Calendar, Bible, Meals (with groceries) and Travel.
+**Ready now:** Home, Daily, Calendar, Weather, Bible, Meals (with groceries) and Travel.
 **Still to come:** see [backlog.md](backlog.md).
 
 ## Start it (Mac, Apple Silicon or Intel)
@@ -114,6 +114,11 @@ them never goes online.
 signal (common over oceans) the position is estimated from the schedule and labelled `estimated`.
 Only the flight's callsign is sent, and only around the time of the flight. Set
 `LIVE_FLIGHTS=false` to turn it off.
+
+**Weather** comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0) and US warnings from the
+[National Weather Service](https://www.weather.gov). Only the rough position of the towns chosen on the Weather tab is
+sent. Open-Meteo's free service is for non-commercial use, up to 10,000 requests a day; selling the board as a product
+needs one of its paid plans. Set `WEATHER=false` to turn it off.
 
 **SpaceX launches** on Home come from [Launch Library 2](https://thespacedevs.com/llapi) by The Space Devs, checked at
 most twice an hour. Only a question for the public schedule is sent. Set `LAUNCHES=false` to turn it off.

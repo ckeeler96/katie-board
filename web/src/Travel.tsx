@@ -6,11 +6,10 @@ import {
 } from "./api";
 import { addDays, clock, dayRange, shortDay, toDate } from "./dates";
 import { Globe } from "./Globe";
+import { countryName, SearchField, TownField, townArea } from "./Towns";
 import { Choice, DeleteButton, Dialog, ErrorText, Field, Form } from "./ui";
 
 const HOUR = 3_600_000;
-const regions = new Intl.DisplayNames("en", { type: "region" });
-const countryName = (code: string) => regions.of(code) ?? code;
 const miles = (km: number) => Math.round(km * 0.621371).toLocaleString();
 
 type Editing =
@@ -348,48 +347,6 @@ function TripSelect(props: { trips: Trip[]; value: number | null; onChange: (id:
   );
 }
 
-/** Type to search, then pick from the matches. */
-function SearchField<T>(props: {
-  label: string; path: string; placeholder: string; none: string; required?: boolean; autoFocus?: boolean;
-  row: (found: T) => ReactNode; onPick: (found: T) => void;
-}) {
-  const [text, setText] = useState("");
-  const [query, setQuery] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => setQuery(text.trim()), 200);
-    return () => clearTimeout(timer);
-  }, [text]);
-  const results = useGet<T[]>(`${props.path}?q=${encodeURIComponent(query)}`, { enabled: query.length >= 2 });
-  const pick = (found: T) => {
-    props.onPick(found);
-    setText("");
-    setQuery("");
-  };
-  return (
-    <div className="airport">
-      <Field label={props.label}>
-        <input
-          required={props.required} autoFocus={props.autoFocus} autoComplete="off" maxLength={60} placeholder={props.placeholder}
-          value={text} onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            // Enter picks the top match instead of sending the form.
-            if (e.key !== "Enter" || !text) return;
-            e.preventDefault();
-            if (query === text.trim() && results.data?.length) pick(results.data[0]);
-          }}
-        />
-      </Field>
-      <ErrorText error={results.error} />
-      {query.length >= 2 && results.data && (
-        <ul className="results">
-          {results.data.map((found, i) => <li key={i}><button type="button" onClick={() => pick(found)}>{props.row(found)}</button></li>)}
-          {!results.data.length && <li className="muted">{props.none}</li>}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 function AirportField(props: { label: string; value: Airport | null; autoFocus?: boolean; onChange: (a: Airport | null) => void }) {
   if (props.value)
     return (
@@ -405,18 +362,6 @@ function AirportField(props: { label: string; value: Airport | null; autoFocus?:
       label={props.label} path="/travel/airports" placeholder="City or airport code" required autoFocus={props.autoFocus}
       none="No airport found. Try a nearby city." onPick={props.onChange}
       row={(a) => <><b>{a.code}</b> {a.city}<small>{a.name}, {countryName(a.country)}</small></>}
-    />
-  );
-}
-
-const townArea = (t: Town) => [t.region, t.country !== "US" && countryName(t.country)].filter(Boolean).join(", ");
-
-function TownField(props: { label: string; autoFocus?: boolean; onPick: (town: Town) => void }) {
-  return (
-    <SearchField<Town>
-      label={props.label} path="/travel/towns" placeholder="Town or national park, such as Asheville, NC" autoFocus={props.autoFocus}
-      none="Not found. Try the nearest town; you can rename it after." onPick={props.onPick}
-      row={(t) => <><b>{t.name}</b><small>{townArea(t)}</small></>}
     />
   );
 }

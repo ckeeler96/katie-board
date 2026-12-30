@@ -161,6 +161,17 @@ MIGRATIONS = [
     """
     ALTER TABLE bible_plans ADD COLUMN balanced INTEGER NOT NULL DEFAULT 0;
     """,
+    """
+    CREATE TABLE weather_places (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        region TEXT NOT NULL,
+        country TEXT NOT NULL,
+        lat REAL NOT NULL,
+        lon REAL NOT NULL,
+        seq INTEGER NOT NULL
+    );
+    """,
 ]
 
 

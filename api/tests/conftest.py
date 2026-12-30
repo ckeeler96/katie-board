@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, bible, common, food, launches, live, oura, travel
+from app import auth, bible, common, food, launches, live, oura, travel, weather
 from app.main import app
 
 PASSWORD = "correct horse"
@@ -29,7 +29,7 @@ def clock(monkeypatch):
     """clock("2027-01-01T18:00") sets the current UTC time."""
     def set_time(text):
         moment = datetime.fromisoformat(text).replace(tzinfo=timezone.utc)
-        for module in (common, bible, food, launches, oura, travel):
+        for module in (common, bible, food, launches, oura, travel, weather):
             monkeypatch.setattr(module, "utcnow", lambda: moment)
     set_time("2027-01-01T18:00")
     return set_time

@@ -4,21 +4,18 @@ import { say } from "./toast";
 
 type Eyes = "open" | "happy" | "asleep";
 
-/** Mochi is a gray tabby: the M on the forehead, striped cheeks and tail, and a white chin. */
+/** Mochi is solid gray from ears to tail: no stripes and no lighter patches. */
 function Head({ eyes }: { eyes: Eyes }) {
   return (
     <g className="mochi-head">
       <path className="fur" d="M27 30 25 8c0-2 2-3 4-1l13 10ZM73 30l2-22c0-2-2-3-4-1L58 17Z" />
       <path className="ear" d="M30 24l-1.5-12 8 7ZM70 24l1.5-12-8 7Z" />
       <ellipse className="fur" cx="50" cy="36" rx="27" ry="22" />
-      <path className="stripes" d="M41 24l2-7 7 6 7-6 2 7M50 23v-6M24 33l9 1.5M24 40l9-.5M76 33l-9 1.5M76 40l-9-.5" />
-      <ellipse className="white" cx="44.5" cy="46" rx="7.5" ry="6" /><ellipse className="white" cx="55.5" cy="46" rx="7.5" ry="6" />
-      <path className="white" d="M44 49h12c0 5-3 7.5-6 7.5S44 54 44 49Z" />
       {eyes === "open" ? (
         <g className="mochi-eyes">
           <ellipse className="iris" cx="39" cy="36" rx="5" ry="5.5" /><ellipse className="iris" cx="61" cy="36" rx="5" ry="5.5" />
           <ellipse className="ink" cx="39" cy="36" rx="2.3" ry="4.3" /><ellipse className="ink" cx="61" cy="36" rx="2.3" ry="4.3" />
-          <circle className="white" cx="40.5" cy="34" r="1.3" /><circle className="white" cx="62.5" cy="34" r="1.3" />
+          <circle className="glint" cx="40.5" cy="34" r="1.3" /><circle className="glint" cx="62.5" cy="34" r="1.3" />
         </g>
       ) : (
         <path className="line" d={eyes === "happy" ? "M34 38q5-6 10 0M56 38q5-6 10 0" : "M34 36q5 5 10 0M56 36q5 5 10 0"} />
@@ -35,13 +32,11 @@ function Sitting({ eyes }: { eyes: Eyes }) {
   return (
     <svg viewBox="0 0 112 112" aria-hidden>
       <g className="mochi-tail">
+        <path className="tail-edge" d="M70 100c22 4 34-10 28-24-3-7-10-6-10 0" />
         <path className="tail-fur" d="M70 100c22 4 34-10 28-24-3-7-10-6-10 0" />
-        <path className="tail-stripes" d="M70 100c22 4 34-10 28-24-3-7-10-6-10 0" />
       </g>
       <path className="fur" d="M27 106C20 76 34 55 50 55s30 21 23 51Z" />
-      <path className="stripes" d="M27 80l9 2M26 89l9 1M73 80l-9 2M74 89l-9 1M31 71l8 3M69 71l-8 3" />
-      <path className="white" d="M42 60h16c3 12 1 24-8 28-9-4-11-16-8-28Z" />
-      <ellipse className="white" cx="41" cy="104" rx="8.5" ry="5" /><ellipse className="white" cx="59" cy="104" rx="8.5" ry="5" />
+      <ellipse className="fur" cx="41" cy="104" rx="8.5" ry="5" /><ellipse className="fur" cx="59" cy="104" rx="8.5" ry="5" />
       <Head eyes={eyes} /><Bow />
     </svg>
   );
@@ -52,8 +47,7 @@ export function MochiAsleep() {
   return (
     <svg className="mochi mochi-asleep" viewBox="0 0 136 84" aria-hidden>
       <path className="fur mochi-breath" d="M34 80C28 44 60 26 88 30c30 4 44 26 38 50Z" />
-      <path className="stripes" d="M78 31l-2 11M91 31v11M104 35l-3 10M115 43l-6 8M122 54l-8 5" />
-      <path className="tail-fur" d="M122 72C108 82 84 80 62 77" /><path className="tail-stripes" d="M122 72C108 82 84 80 62 77" />
+      <path className="tail-edge" d="M122 72C108 82 84 80 62 77" /><path className="tail-fur" d="M122 72C108 82 84 80 62 77" />
       <g transform="translate(-10 20)"><Head eyes="asleep" /></g>
       <text className="zzz" x="66" y="22">z</text><text className="zzz" x="76" y="12">z</text>
     </svg>
@@ -65,15 +59,24 @@ export function MochiPeeking() {
   return (
     <svg className="mochi mochi-peeking" viewBox="14 0 72 62" aria-hidden>
       <Head eyes="open" />
-      <ellipse className="white" cx="30" cy="59" rx="8" ry="5.5" /><ellipse className="white" cx="70" cy="59" rx="8" ry="5.5" />
+      <ellipse className="fur" cx="30" cy="59" rx="8" ry="5.5" /><ellipse className="fur" cx="70" cy="59" rx="8" ry="5.5" />
     </svg>
   );
 }
 
+/** Stuck in the grass beside Mochi when it rains or snows where Katie is. */
+const Umbrella = () => (
+  <svg className="umbrella" viewBox="0 0 120 120" aria-hidden>
+    <path className="pole" d="M60 12v96q0 8 8 8t8-7" />
+    <path className="canopy" d="M4 58C8 24 34 10 60 10s52 14 56 48q-9-9-18.5 0-9.5-9-18.5 0Q69 49 60 58q-9-9-19 0-9-9-18.5 0Q13 49 4 58Z" />
+    <path className="panels" d="M41 58C41 34 50 18 60 10c10 8 19 24 19 48" />
+  </svg>
+);
+
 const THANKS = ["Purrrr…", "Mochi gives you a slow blink", "Mochi would like a treat", "Mochi headbutts your hand", "Mrrp!"];
 
 /** Sits in the tulips by day and naps there at night. Likes being petted at any hour. */
-export function Mochi({ night }: { night: boolean }) {
+export function Mochi({ night, umbrella }: { night: boolean; umbrella?: boolean }) {
   const [happy, setHappy] = useState(false);
   const pets = useRef(0);
   useEffect(() => {
@@ -90,6 +93,7 @@ export function Mochi({ night }: { night: boolean }) {
         setHappy(true);
       }}
     >
+      {umbrella && <Umbrella />}
       {night && !happy ? <MochiAsleep /> : <span className="mochi"><Sitting eyes={happy ? "happy" : "open"} /></span>}
     </button>
   );

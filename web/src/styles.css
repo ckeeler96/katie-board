@@ -166,7 +166,7 @@ li.reading a { display: inline-flex; align-items: center; gap: 4px; font-size: .
 .her-name { display: block; font: 400 clamp(3.4rem, 7vw, 5.2rem)/1.15 var(--script); color: var(--accent); padding-right: .15em; overflow-wrap: anywhere; }
 .hero p { font-size: 1.1rem; }
 .sky { position: absolute; right: 0; bottom: 0; width: 60%; height: 100%; mask-image: linear-gradient(90deg, transparent, #000 35%); }
-.orb { fill: var(--sun); } .glow { fill: var(--sun); opacity: .25; } .night .orb { fill: #fff6dc; } .star { fill: #f2b13c; } .cloud { fill: #fff; opacity: .85; }
+.orb { fill: var(--sun); } .glow { fill: var(--sun); opacity: .25; } .night .orb { fill: #fff6dc; } .star { fill: #f2b13c; } .drop { stroke: #6fb3dc; stroke-width: 1.6; stroke-linecap: round; } .flake { fill: #fff; stroke: #a9c6dc; stroke-width: .6; } .cloud { fill: #fff; opacity: .85; }
 .hill-back { fill: var(--hill); } .hill-front { fill: var(--hill-2); }
 .stem { stroke: var(--stem); stroke-width: 2; fill: none; stroke-linecap: round; } .leaf { fill: var(--stem); }
 .tone-1 { fill: var(--petal-1); } .tone-2 { fill: var(--petal-2); } .tone-3 { fill: var(--petal-3); }
@@ -195,10 +195,8 @@ li.reading a { display: inline-flex; align-items: center; gap: 4px; font-size: .
 
 /* Mochi */
 .mochi, .mochi svg { display: block; overflow: visible; }
-.fur { fill: #a3a9b1; stroke: #59606a; stroke-width: 1.4; stroke-linejoin: round; } .mochi .white { fill: #fbf8f6; } .mochi .ear, .mochi .nose { fill: #f29ab0; }
-.mochi ellipse.white { stroke: #59606a55; stroke-width: 1; }
-.stripes { fill: none; stroke: #59606a; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.tail-fur { fill: none; stroke: #a3a9b1; stroke-width: 11; stroke-linecap: round; } .tail-stripes { fill: none; stroke: #59606a; stroke-width: 11; stroke-dasharray: 3.5 8; }
+.fur { fill: #a3a9b1; stroke: #59606a; stroke-width: 1.4; stroke-linejoin: round; } .mochi .glint { fill: #fff; } .mochi .ear, .mochi .nose { fill: #f29ab0; }
+.tail-fur { fill: none; stroke: #a3a9b1; stroke-width: 11; stroke-linecap: round; } .tail-edge { fill: none; stroke: #59606a; stroke-width: 13.8; stroke-linecap: round; }
 .iris { fill: #b9d06a; stroke: #3a2f38; stroke-width: 1; } .mochi .ink { fill: #2a1f28; } .mochi .line { fill: none; stroke: #3a2f38; stroke-width: 2; stroke-linecap: round; } .mochi .thin { stroke-width: 1.1; }
 .ribbon { fill: var(--petal-1); stroke: #7a3553; stroke-width: 1; stroke-linejoin: round; } .zzz { font: 700 13px "Nunito Variable", sans-serif; fill: var(--ink); }
 .mochi-tail { transform-origin: 70px 100px; } .mochi-breath, .mochi-eyes { transform-box: fill-box; transform-origin: bottom; } .mochi-eyes { transform-origin: center; }
@@ -206,6 +204,20 @@ li.reading a { display: inline-flex; align-items: center; gap: 4px; font-size: .
 .pet > * { width: 100%; }
 .login { position: relative; } .mochi-peeking { position: absolute; bottom: calc(100% - 9px); left: calc(50% - 62px); width: 124px; }
 .all-done { display: flex; align-items: end; gap: 14px; } .all-done .mochi { width: 116px; flex: none; }
+
+/* Weather */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.weather-now { display: flex; align-items: center; gap: 16px; } .weather-now svg { color: var(--accent); flex: none; } .weather-now .big { font-weight: 400; }
+.weather-now strong, .weather-now small { display: block; }
+.weather-days li { display: grid; grid-template-columns: minmax(0, 1fr) 30px 62px 82px; align-items: center; padding: 8px 0; } .weather-days svg { color: var(--accent); } .range { text-align: right; }
+.rain { position: relative; display: inline-flex; align-items: center; gap: 2px; font-size: .88rem; color: color-mix(in srgb, var(--water) 80%, var(--ink)); } .weather-days .rain svg { color: inherit; }
+.weather-hours { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: thin; } .weather-hours li { flex: 0 0 62px; display: grid; justify-items: center; gap: 6px; padding: 10px 4px; border-radius: 18px; background: var(--tint); }
+.weather-hours svg { color: var(--accent); } .weather-hours .rain { min-height: 20px; color: var(--ink); } .weather-hours .rain svg { color: inherit; }
+.weather-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 14px; } .weather-facts dt { color: var(--muted); font-size: .92rem; } .weather-facts dd { font-weight: 700; font-size: 1.1rem; }
+.weather-alert { background: var(--warm); } p.weather-alert { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 14px; font-weight: 650; } p.weather-alert a { color: inherit; }
+.weather-alert h2 { display: flex; align-items: center; gap: 8px; } .weather-alert.severe { box-shadow: 0 0 0 2.5px var(--danger); } .weather-alert.severe h2 { color: var(--danger); }
+.umbrella { position: absolute; left: -52%; bottom: 0; width: 148% !important; transform: rotate(-8deg); overflow: visible; }
+.umbrella .canopy { fill: var(--petal-1); stroke: #7a3553; stroke-width: 1.6; stroke-linejoin: round; } .umbrella .panels { fill: none; stroke: #7a355399; stroke-width: 1.4; } .umbrella .pole { fill: none; stroke: #7a3553; stroke-width: 3; stroke-linecap: round; }
 
 /* Calendar */
 .calendar-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
@@ -429,7 +441,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
 /* Fingers need more room than a pointer. */
 @media (pointer: coarse) {
   .icon-button, .slot .icon-button, .water button { min-width: 44px; min-height: 44px; }
-  .button, .button.small, .bubble, .tabs button, .chapters button, .card-head select { min-height: 44px; }
+  .button, .button.small, .bubble, .link, .tabs button, .chapters button, .card-head select { min-height: 44px; }
   .chapters { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
 }
 @media (prefers-reduced-motion: no-preference) {

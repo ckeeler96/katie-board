@@ -111,6 +111,16 @@ export type Measures = { day: string; water: number; mood: number | null; energy
 export type Day = Measures & { note: string; water_goal: number; habits: Habit[]; recent: Measures[] };
 export type Todo = { id: number; title: string; notes: string; due: string | null; done_on: string | null };
 
+export type Forecast = {
+  now: { temp: number; feels: number; humidity: number; wind: number; code: number; is_day: boolean };
+  minutes_old: number;
+  hours: { time: string; temp: number; rain: number | null; code: number; is_day: number }[];
+  days: { day: string; code: number; high: number; low: number; rain: number | null; uv: number | null; wind: number; sunrise: string; sunset: string }[];
+};
+export type WeatherAlert = { event: string; severe: boolean; headline: string; details: string; advice: string; until: string | null };
+export type WeatherPlace = Town & { id: number; forecast: Forecast | null; failed: boolean; alerts: WeatherAlert[]; alerts_known: boolean | null };
+export type Weather = { enabled: boolean; places: WeatherPlace[]; checking: boolean };
+
 export type Launch = { id: string; mission: string; rocket: string; place: string; at: string; known_to: "minute" | "day" | "month" };
 
 export type OuraStatus = {
