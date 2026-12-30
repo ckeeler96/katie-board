@@ -1,5 +1,5 @@
-import { BookOpen, ChevronDown, ChevronUp, ExternalLink, Flame, ListOrdered, Pencil, Plus, Settings2, X } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { BookOpen, ChevronDown, ChevronRight, ChevronUp, ExternalLink, Flame, ListOrdered, Pencil, Plus, Settings2, X } from "lucide-react";
+import { Fragment, type ReactNode, useRef, useState } from "react";
 import { type BibleBook, type Minutes, type Note, type Plan, type PlanDetail, type PlanPreview, type Reading, useGet, usePreview, useSave } from "./api";
 import { addDays, format, shortDay } from "./dates";
 import { Mochi, MochiAtCross } from "./Mochi";
@@ -364,6 +364,7 @@ function BookPicker(props: { books: string[]; picked: string[]; started?: string
 
 function Chapters({ plan }: { plan: PlanDetail }) {
   const save = useSave();
+  const [open, setOpen] = useState<string[]>([]);
   const books = groupByBook(plan.readings);
   const parts = useParts([...books.keys()]);
   const readingsOf = (names: string[]) => names.flatMap((b) => books.get(b)!);
@@ -383,28 +384,36 @@ function Chapters({ plan }: { plan: PlanDetail }) {
                 {group.books.map((book) => {
                   const readings = books.get(book)!;
                   const read = readings.filter((r) => r.read_on).length;
+                  const shown = open.includes(book);
                   return (
-                    <details key={book}>
-                      <summary>
-                        {book} <small>{read === readings.length ? "Done" : `${read}/${readings.length}`}</small>
+                    <Fragment key={book}>
+                      <button className="book-tile" aria-expanded={shown} onClick={() => setOpen(shown ? open.filter((b) => b !== book) : [...open, book])}>
+                        <ChevronRight size={18} aria-hidden />
+                        <span>{book}</span>
+                        <small>{read === readings.length ? "Done" : `${read}/${readings.length}`}</small>
                         <progress max={readings.length} value={read} aria-hidden />
-                      </summary>
-                      <div className="chapters">
-                        {readings.map((r) => (
-                          <button
-                            key={r.id} aria-pressed={!!r.read_on} aria-label={`${book} ${r.chapter}`} disabled={save.isPending}
-                            onClick={() =>
-                              save.mutate({
-                                method: "POST", path: `/bible/plans/${plan.id}/mark`,
-                                body: { reading_ids: [r.id], read: !r.read_on },
-                              })
-                            }
-                          >
-                            {r.chapter}
-                          </button>
-                        ))}
-                      </div>
-                    </details>
+                      </button>
+                      {shown && (
+                        <section className="book-chapters" aria-label={`${book} chapters`}>
+                          <h4>{book}</h4>
+                          <div className="chapters">
+                            {readings.map((r) => (
+                              <button
+                                key={r.id} aria-pressed={!!r.read_on} aria-label={`${book} ${r.chapter}`} disabled={save.isPending}
+                                onClick={() =>
+                                  save.mutate({
+                                    method: "POST", path: `/bible/plans/${plan.id}/mark`,
+                                    body: { reading_ids: [r.id], read: !r.read_on },
+                                  })
+                                }
+                              >
+                                {r.chapter}
+                              </button>
+                            ))}
+                          </div>
+                        </section>
+                      )}
+                    </Fragment>
                   );
                 })}
               </div>

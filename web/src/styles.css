@@ -422,16 +422,18 @@ summary { cursor: pointer; font-weight: 600; }
 .bible-part { border-radius: 16px; background: var(--tint); } .bible-part + .bible-part { margin-top: 6px; }
 .bible-part > summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; list-style: none; } .bible-part > summary::-webkit-details-marker { display: none; }
 .bible-part > summary::before { content: ""; flex: none; width: 8px; height: 8px; border: solid; border-width: 0 2.5px 2.5px 0; transform: rotate(-45deg); } .bible-part[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
-.bible-part > summary span { flex: 1; } .bible-part > .book-list { margin: 0 6px 6px; padding: 4px 14px 10px; border-radius: 12px; background: var(--card); }
-.book-list { columns: 3 240px; column-gap: 28px; }
-.book-list details { break-inside: avoid; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.book-list summary small { float: right; }
+.bible-part > summary span { flex: 1; } .bible-part > .book-list { margin: 0 6px 6px; padding: 12px; border-radius: 12px; background: var(--card); }
+/* An open book's chapters take the whole width under its row. Dense packing puts the next books back beside it, so nothing moves. */
+.book-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); grid-auto-flow: dense; gap: 10px; }
+.book-tile { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 6px; padding: 10px 14px 12px 8px; border: 1px solid var(--line); border-radius: 14px; background: none; text-align: left; }
+.book-tile:hover, .book-tile[aria-expanded="true"] { border-color: var(--accent); } .book-tile span { font-weight: 600; } .book-tile svg { color: var(--accent); transition: rotate .15s; } .book-tile[aria-expanded="true"] svg { rotate: 90deg; } .book-tile progress { grid-column: 2 / -1; margin-top: 8px; }
+.book-chapters { grid-column: 1 / -1; padding: 12px 16px 16px; border: 1px solid var(--line); border-radius: 14px; } .book-chapters h4 { margin: 0 0 10px; font: 400 1.08rem var(--heading); }
 progress { appearance: none; display: block; width: 100%; height: 5px; margin-top: 6px; border: 0; border-radius: 9px; overflow: hidden; background: var(--tint); }
 progress::-webkit-progress-bar { background: var(--tint); }
 progress::-webkit-progress-value { background: var(--accent); border-radius: 9px; }
 progress::-moz-progress-bar { background: var(--accent); }
-.chapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 5px; padding: 10px 0; }
-.chapters button { height: 38px; padding: 0; border: 0; border-radius: 10px; background: var(--tint); }
+.chapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+.chapters button { height: 40px; font-variant-numeric: tabular-nums; padding: 0; border: 0; border-radius: 10px; background: var(--tint); }
 .chapters [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
 .notes article { background: var(--bg); border-radius: 14px; padding: 8px 16px 16px; }
@@ -766,7 +768,6 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
 @media (pointer: coarse) {
   .icon-button, .slot .icon-button, .water button { min-width: 44px; min-height: 44px; }
   .button, .button.small, .bubble, .link, .tabs button, .chapters button, .card-head select { min-height: 44px; }
-  .chapters { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
 }
 @media (prefers-reduced-motion: no-preference) {
   main > * { animation: appear .22s ease-out; }
