@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { toDate } from "./dates";
 import { Flyover } from "./Dragons";
@@ -56,10 +56,11 @@ export function ChickenNote({ title, day, out }: { title: string; day: string; o
 /* ---------- Sweet tea and dragons, over whatever page is open ---------- */
 
 type Treat = "pour" | "glass" | "dragons";
-let current: Treat | null = null;
+let current: { treat: Treat; id: number } | null = null; // a new id starts it over, even mid-show
+let count = 0;
 const listeners = new Set<() => void>();
 const set = (treat: Treat | null) => {
-  current = treat;
+  current = treat && { treat, id: ++count };
   listeners.forEach((tell) => tell());
 };
 const subscribe = (tell: () => void) => {
@@ -73,17 +74,8 @@ export function pourTea() {
   say("The good stuff is home.");
 }
 
-function firstToday(key: string, day: string) {
-  try {
-    if (localStorage.getItem(key) === day) return false;
-    localStorage.setItem(key, day);
-  } catch { /* private browsing: it may show again */ }
-  return true;
-}
-
-/** For reaching the water goal: once a day at most, even if a glass is taken back and added again. */
-export function earnTea(day: string) {
-  if (!firstToday("tea-day", day)) return;
+/** Every time the water goal is reached, even right after taking a glass back. */
+export function earnTea() {
   set("glass");
   capture("glass");
   say("Goal met. You've earned a Milo's.");
@@ -94,18 +86,28 @@ export function flyover() {
   if (still()) return say("Dragons overhead. The little one is trying very hard to keep up.");
   set("dragons");
 }
+
+function firstToday(key: string, day: string) {
+  try {
+    if (localStorage.getItem(key) === day) return false;
+    localStorage.setItem(key, day);
+  } catch { /* private browsing: it may show again */ }
+  return true;
+}
+
 /** The first time Books is opened each day. */
 export const dailyFlyover = (day: string) => { if (firstToday("dragon-day", day)) flyover(); };
 
 export function Treats() {
-  const treat = useSyncExternalStore(subscribe, () => current);
+  const now = useSyncExternalStore(subscribe, () => current);
   useEffect(() => {
-    if (!treat) return;
-    const timer = setTimeout(() => set(null), treat === "dragons" ? 6400 : 4600);
+    if (!now) return;
+    const timer = setTimeout(() => set(null), now.treat === "dragons" ? 6400 : 4600);
     return () => clearTimeout(timer);
-  }, [treat]);
-  if (!treat) return null;
-  return createPortal(treat === "pour" ? <Pour /> : treat === "glass" ? <Glass /> : <Flyover />, document.body);
+  }, [now]);
+  if (!now) return null;
+  const { treat, id } = now;
+  return createPortal(<Fragment key={id}>{treat === "pour" ? <Pour /> : treat === "glass" ? <Glass /> : <Flyover />}</Fragment>, document.body);
 }
 
 const Pour = () => (

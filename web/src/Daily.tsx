@@ -262,7 +262,7 @@ function Measures({ data, isToday }: { data: Day; isToday: boolean }) {
     save.mutate({ method: "PATCH", path: `/daily/${data.day}`, body });
   const drink = (water: number) => {
     const reached = isToday && data.water < data.water_goal && water >= data.water_goal;
-    save.mutate({ method: "PATCH", path: `/daily/${data.day}`, body: { water } }, { onSuccess: () => { if (reached) earnTea(data.day); } });
+    save.mutate({ method: "PATCH", path: `/daily/${data.day}`, body: { water } }, { onSuccess: () => { if (reached) earnTea(); } });
   };
   const glasses = Math.max(data.water_goal, data.water);
   const hasRecent = data.recent.some((r) => r.water || r.mood || r.energy);
