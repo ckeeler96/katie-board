@@ -2,7 +2,7 @@ import { Annoyed, Droplet, Flame, Frown, Laugh, Meh, Pencil, Plus, Smile } from 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Day, type Habit, type HabitDay, type Todo, useGet, useSave } from "./api";
 import { addDays, format, longDay, shortDay } from "./dates";
-import { MochiAsleep } from "./Mochi";
+import { Mochi } from "./Mochi";
 import { OuraCard } from "./Oura";
 import { useLiftoff } from "./Rocket";
 import { Check, Choice, DeleteButton, Dialog, DuePicker, ErrorText, Field, Form, Ring, Stepper } from "./ui";
@@ -410,7 +410,7 @@ function Todos({ today }: { today: string }) {
       </form>
       <ErrorText error={add.error ?? todos.error} />
       {todos.data && !open.length && (
-        <div className="all-done"><MochiAsleep /><p className="muted">{done.length ? "All done! Time for a nap." : "Nothing yet."}</p></div>
+        <div className="all-done"><Mochi night /><p className="muted">{done.length ? "All done! Time for a nap." : "Nothing yet."}</p></div>
       )}
       <ul className="list">{open.map((t) => <TodoRow key={t.id} todo={t} today={today} onEdit={setEditing} />)}</ul>
       {done.length > 0 && (
@@ -419,6 +419,7 @@ function Todos({ today }: { today: string }) {
           <ul className="list">{done.map((t) => <TodoRow key={t.id} todo={t} today={today} onEdit={setEditing} />)}</ul>
         </details>
       )}
+      {open.length > 0 && <Mochi className="corner" />}
       {editing && <TodoForm todo={editing} today={today} onClose={() => setEditing(null)} />}
     </section>
   );

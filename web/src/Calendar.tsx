@@ -1,9 +1,14 @@
-import { BookOpen, Car, Check as Tick, Luggage, Plane, Plus } from "lucide-react";
-import { useState } from "react";
+import {
+  type CollisionDetection, DndContext, type DragEndEvent, type DragMoveEvent, DragOverlay, MouseSensor, pointerWithin, TouchSensor, useDraggable, useDroppable, useSensor, useSensors,
+} from "@dnd-kit/core";
+import { BookOpen, Car, Check as Tick, Luggage, Plane, Plus, Rocket } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   type CalendarItem, type EventItem, type EventRecord, type Occurrence, type Recurrence, useGet, useSave,
 } from "./api";
 import { addDays, clock, covers, dayRange, format, longDay, toDate, toDay } from "./dates";
+import { Mochi } from "./Mochi";
+import { useLaunchDays } from "./Rocket";
 import { Check, DeleteButton, Dialog, ErrorText, Field, Form, Stepper } from "./ui";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -12,8 +17,8 @@ const COLORS = ["#d63a75", "#8f5cc0", "#c2542d", "#4f7f4a", "#3a78b5", "#a5761c"
 /* ---------- Opening things from any page ---------- */
 
 type DialogState = {
-  target: { item: EventItem } | { day: string } | null;
-  add: (day: string) => void;
+  target: { item: EventItem } | { day: string; time?: string } | null;
+  add: (day: string, time?: string) => void;
   open: (item: CalendarItem) => void;
   close: () => void;
 };
@@ -22,7 +27,7 @@ export function useItemDialog(): DialogState {
   const [target, setTarget] = useState<DialogState["target"]>(null);
   return {
     target,
-    add: (day) => setTarget({ day }),
+    add: (day, time) => setTarget({ day, time }),
     open: (item) => {
       if (item.type === "event") setTarget({ item });
       else location.hash = { reading: "bible", todo: "daily", trip: "travel", flight: "travel", drive: "travel" }[item.type];
@@ -33,7 +38,7 @@ export function useItemDialog(): DialogState {
 
 export function ItemDialog({ state }: { state: DialogState }) {
   if (!state.target) return null;
-  if ("day" in state.target) return <EventForm title="New event" initial={blank(state.target.day)} onClose={state.close} />;
+  if ("day" in state.target) return <EventForm title="New event" initial={blank(state.target.day, state.target.time)} onClose={state.close} />;
   return <EditEvent item={state.target.item} onClose={state.close} />;
 }
 
@@ -61,85 +66,445 @@ export function ItemRow(props: { item: CalendarItem; when?: string; onOpen: (ite
 const dotColor = (item: CalendarItem) =>
   item.type === "event" ? { background: item.color ?? COLORS[0] } : undefined;
 
-/* ---------- Month page ---------- */
+/* ---------- The page ---------- */
+
+type View = "month" | "week";
+type LaunchDay = ReturnType<typeof useLaunchDays>[number];
+type Held = { item: EventItem; day: string };
+
+/** A choice this device remembers. */
+function useRemembered(key: string, first: string) {
+  const [value, setValue] = useState(() => {
+    try { return localStorage.getItem(key) ?? first; } catch { return first; }
+  });
+  return [value, (next: string) => {
+    setValue(next);
+    try { localStorage.setItem(key, next); } catch { /* private browsing: it just isn't remembered */ }
+  }] as const;
+}
+
+/** Plain clock arithmetic, so a change to summer time can't bend it. */
+const later = (time: string, days: number, minutes = 0) =>
+  new Date(Date.parse(`${time.slice(0, 16)}Z`) + days * 86_400_000 + minutes * 60_000).toISOString().slice(0, 19);
+const daysBetween = (a: string, b: string) => Math.round((toDate(b).getTime() - toDate(a).getTime()) / 86_400_000);
+const minuteOf = (time: string) => Number(time.slice(11, 13)) * 60 + Number(time.slice(14, 16));
+/** A shade deeper than the dot, so white words on it are easy to read. */
+const behindWhite = (i: EventItem) => `color-mix(in srgb, ${i.color ?? COLORS[0]} 86%, #000)`;
+const keyOf = (i: EventItem) => `${i.id} ${i.occurrence}`;
+
+function useNarrow() {
+  const query = "(max-width: 760px)";
+  const [narrow, setNarrow] = useState(() => matchMedia(query).matches);
+  useEffect(() => {
+    const list = matchMedia(query);
+    const change = () => setNarrow(list.matches);
+    list.addEventListener("change", change);
+    return () => list.removeEventListener("change", change);
+  }, []);
+  return narrow;
+}
 
 export function CalendarPage({ today }: { today: string }) {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [day, setDay] = useState(today);
+  const [view, setView] = useRemembered("calendar-view", "month");
+  const [readings, setReadings] = useRemembered("calendar-readings", "yes");
+  const [rockets, setRockets] = useRemembered("calendar-launches", "yes");
   const dialog = useItemDialog();
+  const narrow = useNarrow();
+  const allLaunches = useLaunchDays();
+  const launches = rockets === "yes" ? allLaunches : [];
 
   const firstOfMonth = `${month}-01`;
-  const first = addDays(firstOfMonth, -toDate(firstOfMonth).getDay()); // weeks start on Sunday
-  const days = Array.from({ length: 42 }, (_, i) => addDays(first, i));
-  const weeks = days[35].startsWith(month) ? 6 : 5;
-  const shown = days.slice(0, weeks * 7);
-  const items = useGet<CalendarItem[]>(`/calendar?from=${first}&to=${days[41]}`);
-  const on = (d: string) => (items.data ?? []).filter((i) => covers(i, d));
+  const first = view === "week" ? addDays(day, -toDate(day).getDay()) : addDays(firstOfMonth, -toDate(firstOfMonth).getDay()); // weeks start on Sunday
+  const days = Array.from({ length: view === "week" ? 7 : 42 }, (_, i) => addDays(first, i));
+  const found = useGet<CalendarItem[]>(`/calendar?from=${first}&to=${days[days.length - 1]}`);
 
-  const move = (months: number) => {
-    const d = toDate(firstOfMonth);
-    d.setMonth(d.getMonth() + months);
-    const next = toDay(d).slice(0, 7);
-    setMonth(next);
-    setDay(today.startsWith(next) ? today : `${next}-01`);
+  // A moved event shows in its new place at once, while that saves.
+  const [moved, setMoved] = useState<Record<string, { start: string; end: string }>>({});
+  const move = useSave(undefined, "event-move");
+  const items = found.data
+    ?.filter((i) => readings === "yes" || i.type !== "reading")
+    .map((i) => (i.type === "event" ? { ...i, ...moved[keyOf(i)] } : i));
+  const moveTo = (item: EventItem, start: string) => {
+    if (start.slice(0, 16) === item.start.slice(0, 16)) return;
+    const length = Date.parse(`${item.end}Z`) - Date.parse(`${item.start}Z`);
+    setMoved((now) => ({ ...now, [keyOf(item)]: { start, end: later(start, 0, length / 60_000) } }));
+    move.mutate(
+      { method: "POST", path: `/events/${item.id}/move`, body: { start, occurrence: item.repeats ? item.occurrence : null } },
+      { onSettled: () => setMoved({}) }, // only runs for the newest move
+    );
   };
+
+  const choose = (next: string) => {
+    setDay(next);
+    setMonth(next.slice(0, 7));
+  };
+  const step = (by: number) => {
+    if (view === "week") return choose(addDays(day, by * 7));
+    const d = toDate(firstOfMonth);
+    d.setMonth(d.getMonth() + by);
+    const next = toDay(d).slice(0, 7);
+    choose(today.startsWith(next) ? today : `${next}-01`);
+  };
+  const shared = { today, items, launches, dialog, onMove: moveTo };
 
   return (
     <>
       <header className="step-head">
-        <button className="button small" onClick={() => { setMonth(today.slice(0, 7)); setDay(today); }}>Today</button>
-        <Stepper unit="month" onStep={move}><h1>{format(firstOfMonth, { month: "long", year: "numeric" })}</h1></Stepper>
+        <button className="button small" onClick={() => choose(today)}>Today</button>
+        <Stepper unit={view} onStep={step}>
+          {view === "week"
+            ? <h1 className="range-title">{dayRange(first, days[6])}</h1>
+            : <h1>{format(firstOfMonth, { month: "long", year: "numeric" })}</h1>}
+        </Stepper>
         <button className="button primary push" onClick={() => dialog.add(day)}><Plus size={18} /> Event</button>
       </header>
-      <ErrorText error={items.error} />
-      <div className="calendar-layout">
-        <div className="month">
-          {[6, 0, 1, 2, 3, 4, 5].map((d) => <b key={d}>{WEEKDAYS[d]}</b>)}
-          {shown.map((d) => {
-            const found = on(d);
-            const label = `${longDay(d)}, ${found.length} ${found.length === 1 ? "item" : "items"}`;
-            return (
-              <button
-                key={d}
-                className={`cell${d.startsWith(month) ? "" : " outside"}`}
-                aria-label={label}
-                aria-pressed={d === day}
-                aria-current={d === today ? "date" : undefined}
-                onClick={() => setDay(d)}
-                onDoubleClick={() => dialog.add(d)}
-              >
-                <span className="number">{Number(d.slice(8))}</span>
-                {found.slice(0, found.length > 4 ? 3 : 4).map((i, n) => (
-                  <span key={n} className={`chip ${i.type}${"done" in i && i.done ? " done" : ""}`}>
-                    <i className={`dot ${i.type}`} style={dotColor(i)} />
-                    <span>{i.title}</span>
-                  </span>
-                ))}
-                {found.length > 4 && <small>+{found.length - 3} more</small>}
-              </button>
-            );
-          })}
+      <div className="calendar-bar">
+        <div className="tabs" role="group" aria-label="Show">
+          {(["month", "week"] as View[]).map((v) => (
+            <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v === "month" ? "Month" : "Week"}</button>
+          ))}
         </div>
-        <section className="card day-panel">
-          <h2>{longDay(day)}</h2>
-          {items.data && !on(day).length && <p className="muted">Nothing planned.</p>}
-          <ul className="list">
-            {on(day).map((i, n) => <ItemRow key={n} item={i} onOpen={dialog.open} />)}
-          </ul>
-          <button className="button" onClick={() => dialog.add(day)}><Plus size={16} /> Add to this day</button>
-        </section>
+        <button className="button small toggle" aria-pressed={readings === "yes"} onClick={() => setReadings(readings === "yes" ? "no" : "yes")}>
+          <BookOpen size={15} aria-hidden /> Bible readings
+        </button>
+        {allLaunches.length > 0 && (
+          <button className="button small toggle" aria-pressed={rockets === "yes"} onClick={() => setRockets(rockets === "yes" ? "no" : "yes")}>
+            <Rocket size={15} aria-hidden /> Rocket launches
+          </button>
+        )}
       </div>
+      <ErrorText error={found.error ?? move.error} />
+      {view === "month" && <Month {...shared} month={month} days={days} day={day} onDay={setDay} />}
+      {view === "week" && (narrow
+        ? <WeekList {...shared} days={days} />
+        : <WeekGrid {...shared} days={days} onDay={(d) => { choose(d); setView("month"); }} />)}
       <ItemDialog state={dialog} />
     </>
   );
 }
 
+type Shared = {
+  today: string; items?: CalendarItem[]; launches: LaunchDay[]; days: string[];
+  dialog: DialogState; onMove: (item: EventItem, start: string) => void;
+};
+
+function useDragging() {
+  // A short press-and-hold on touch screens keeps normal scrolling working.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
+  );
+  const [held, setHeld] = useState<Held | null>(null);
+  return { sensors, held, setHeld };
+}
+
+function LaunchRow({ launch }: { launch: LaunchDay }) {
+  const at = launch.known_to === "minute" && new Date(launch.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return (
+    <li className="item launch-row">
+      <i className="dot launch"><Rocket size={13} aria-hidden /></i>
+      <span><strong>{launch.mission}</strong><small>{["SpaceX launch", at || "time not set", launch.rocket].join(" · ")}</small></span>
+    </li>
+  );
+}
+
+/* ---------- Month ---------- */
+
+function Month({ today, items, launches, dialog, onMove, days, month, day, onDay }: Shared & { month: string; day: string; onDay: (day: string) => void }) {
+  const { sensors, held, setHeld } = useDragging();
+  const shown = days.slice(0, days[35].startsWith(month) ? 42 : 35);
+  const on = (d: string) => (items ?? []).filter((i) => covers(i, d));
+  const flying = (d: string) => launches.filter((l) => l.day === d);
+  const drop = ({ active, over }: DragEndEvent) => {
+    setHeld(null);
+    const { item, day: from } = active.data.current as Held;
+    if (over) onMove(item, later(item.start, daysBetween(from, String(over.id))));
+  };
+  return (
+    <div className="calendar-layout">
+      <DndContext
+        sensors={sensors} collisionDetection={pointerWithin}
+        onDragStart={({ active }) => setHeld(active.data.current as Held)} onDragCancel={() => setHeld(null)} onDragEnd={drop}
+      >
+        <div className="month">
+          {[6, 0, 1, 2, 3, 4, 5].map((d) => <b key={d}>{WEEKDAYS[d]}</b>)}
+          {shown.map((d) => {
+            const [found, rockets] = [on(d), flying(d)];
+            const total = found.length + rockets.length;
+            const room = total > 4 ? 3 : 4;
+            return (
+              <Cell
+                key={d} day={d} outside={!d.startsWith(month)} chosen={d === day} isToday={d === today}
+                label={`${longDay(d)}, ${total} ${total === 1 ? "item" : "items"}`}
+                onChoose={() => onDay(d)} onAdd={() => dialog.add(d)}
+              >
+                {found.slice(0, room).map((i, n) => <Chip key={n} item={i} day={d} />)}
+                {rockets.slice(0, Math.max(0, room - found.length)).map((l) => (
+                  <span key={l.id} className="chip launch"><Rocket size={11} aria-hidden /><span>{l.mission}</span></span>
+                ))}
+                {total > 4 && <small>+{total - 3} more</small>}
+              </Cell>
+            );
+          })}
+        </div>
+        <DragOverlay dropAnimation={null}>
+          {held && <span className="chip held"><i className="dot" style={dotColor(held.item)} /><span>{held.item.title}</span></span>}
+        </DragOverlay>
+      </DndContext>
+      <section className="card day-panel">
+        <h2>{longDay(day)}</h2>
+        {items && !on(day).length && !flying(day).length && <p className="muted">Nothing planned.</p>}
+        <ul className="list">
+          {on(day).map((i, n) => <ItemRow key={n} item={i} onOpen={dialog.open} />)}
+          {flying(day).map((l) => <LaunchRow key={l.id} launch={l} />)}
+        </ul>
+        <button className="button" onClick={() => dialog.add(day)}><Plus size={16} /> Add to this day</button>
+        <Mochi className="corner" night={!on(day).length} />
+      </section>
+    </div>
+  );
+}
+
+function Cell(props: {
+  day: string; outside: boolean; chosen: boolean; isToday: boolean; label: string;
+  onChoose: () => void; onAdd: () => void; children: ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: props.day });
+  return (
+    <button
+      ref={setNodeRef} className={`cell${props.outside ? " outside" : ""}${isOver ? " over" : ""}`} aria-label={props.label}
+      aria-pressed={props.chosen} aria-current={props.isToday ? "date" : undefined} onClick={props.onChoose} onDoubleClick={props.onAdd}
+    >
+      <span className="number">{Number(props.day.slice(8))}</span>
+      {props.children}
+    </button>
+  );
+}
+
+function Chip({ item, day }: { item: CalendarItem; day: string }) {
+  const mine = item.type === "event";
+  const { setNodeRef, listeners, isDragging } = useDraggable({
+    id: mine ? `${keyOf(item)} ${day}` : `${item.type} ${item.title} ${day}`, data: { item, day }, disabled: !mine,
+  });
+  return (
+    <span
+      ref={setNodeRef} {...listeners}
+      className={`chip ${item.type}${"done" in item && item.done ? " done" : ""}${isDragging ? " lifted" : ""}`}
+    >
+      <i className={`dot ${item.type}`} style={dotColor(item)} />
+      <span>{item.title}</span>
+    </span>
+  );
+}
+
+/* ---------- Week ---------- */
+
+const HOUR_PX = 48;
+const DAY_MINUTES = 24 * 60;
+type Block = { item: EventItem; from: number; to: number; lane: number; lanes: number };
+
+/** Longer than a day, or without a time: kept in the row above the hours. */
+const inHours = (i: CalendarItem): i is EventItem =>
+  i.type === "event" && !i.all_day && Date.parse(`${i.end}Z`) - Date.parse(`${i.start}Z`) < DAY_MINUTES * 60_000;
+
+/** One day's events by the hour, side by side where they overlap. */
+function blocksOn(items: CalendarItem[], day: string): Block[] {
+  const blocks = items.filter(inHours).flatMap((item): Block[] => {
+    const from = item.start.slice(0, 10) < day ? 0 : minuteOf(item.start);
+    const to = item.end.slice(0, 10) > day ? DAY_MINUTES : minuteOf(item.end);
+    if (!covers(item, day) || (item.start.slice(0, 10) < day && to === 0)) return [];
+    const top = Math.min(from, DAY_MINUTES - 30);
+    return [{ item, from: top, to: Math.max(to, top + 30), lane: 0, lanes: 1 }]; // never too thin to read or tap
+  }).sort((a, b) => a.from - b.from || b.to - a.to);
+  let group: Block[] = [];
+  let ends = 0;
+  const close = () => {
+    const lanes = Math.max(0, ...group.map((b) => b.lane)) + 1;
+    for (const b of group) b.lanes = lanes;
+    group = [];
+  };
+  for (const b of blocks) {
+    if (b.from >= ends) close();
+    while (group.some((o) => o.lane === b.lane && o.to > b.from)) b.lane++;
+    group.push(b);
+    ends = Math.max(group.length === 1 ? 0 : ends, b.to);
+  }
+  close();
+  return blocks;
+}
+
+/** The row above the hours stays put while they scroll underneath it, so it is checked first, where it really is. */
+const topRowFirst: CollisionDetection = (args) => {
+  const at = args.pointerCoordinates;
+  const top = at && args.droppableContainers.find((c) => {
+    const r = String(c.id).startsWith("top") && c.node.current?.getBoundingClientRect();
+    return r && at.x >= r.left && at.x < r.right && at.y >= r.top && at.y < r.bottom;
+  });
+  return top ? [{ id: top.id }] : pointerWithin(args).filter((h) => !String(h.id).startsWith("top"));
+};
+
+function WeekGrid({ today, items = [], launches, dialog, onMove, days, onDay }: Shared & { onDay: (day: string) => void }) {
+  const { sensors, held, setHeld } = useDragging();
+  const [aim, setAim] = useState("");
+  const [now, setNow] = useState(() => new Date());
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { box.current!.scrollTop = 7 * HOUR_PX; }, []);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  /** Where it would land: any day, and on the quarter hour when it has a time. */
+  const landing = ({ active, over, delta }: DragMoveEvent | DragEndEvent) => {
+    if (!over) return null;
+    const { item, day: from } = active.data.current as Held;
+    const to = over.data.current as { day: string; hours: boolean };
+    const start = later(item.start, daysBetween(from, to.day));
+    if (!to.hours || !inHours(item)) return start;
+    const minute = Math.round((minuteOf(item.start) + (delta.y / HOUR_PX) * 60) / 15) * 15;
+    return later(`${start.slice(0, 10)}T00:00`, 0, Math.min(DAY_MINUTES - 15, Math.max(0, minute)));
+  };
+  const drop = (e: DragEndEvent) => {
+    setHeld(null);
+    const start = landing(e);
+    if (start) onMove((e.active.data.current as Held).item, start);
+  };
+
+  return (
+    <DndContext
+      sensors={sensors} collisionDetection={topRowFirst} autoScroll={!held || inHours(held.item)}
+      onDragStart={({ active }) => { const h = active.data.current as Held; setHeld(h); setAim(h.item.start); }}
+      onDragMove={(e) => setAim(landing(e) ?? "")} onDragCancel={() => setHeld(null)} onDragEnd={drop}
+    >
+      <div className="week-box card" ref={box} tabIndex={0} role="group" aria-label="Week by the hour">
+        <div className="week-top">
+          <div className="week-corner"><Mochi /></div>
+          {days.map((d) => (
+            <TopDay key={d} day={d}>
+              <button className="week-day" aria-current={d === today ? "date" : undefined} aria-label={longDay(d)} onClick={() => onDay(d)}>
+                {format(d, { weekday: "short" })} <span className="number">{Number(d.slice(8))}</span>
+              </button>
+              {items.filter((i) => !inHours(i) && covers(i, d)).map((i, n) => <TopItem key={n} item={i} day={d} onOpen={dialog.open} />)}
+              {launches.filter((l) => l.day === d).map((l) => (
+                <span key={l.id} className="chip launch" title={`SpaceX launch: ${l.mission}`}><Rocket size={12} aria-hidden /><span>{l.mission}</span></span>
+              ))}
+            </TopDay>
+          ))}
+        </div>
+        <div className="week-hours" style={{ height: 24 * HOUR_PX }}>
+          <div aria-hidden>
+            {Array.from({ length: 23 }, (_, h) => (
+              <small key={h} style={{ top: (h + 1) * HOUR_PX }}>{`${(h + 1) % 12 || 12} ${h + 1 < 12 ? "AM" : "PM"}`}</small>
+            ))}
+          </div>
+          {days.map((d) => (
+            <HourColumn key={d} day={d} onAdd={(time) => dialog.add(d, time)}>
+              {blocksOn(items, d).map((b) => <EventBlock key={keyOf(b.item)} block={b} day={d} onOpen={dialog.open} />)}
+              {d === today && <i className="now-line" style={{ top: ((now.getHours() * 60 + now.getMinutes()) / 60) * HOUR_PX }} aria-hidden />}
+            </HourColumn>
+          ))}
+        </div>
+      </div>
+      <DragOverlay dropAnimation={null}>
+        {held && (
+          <div className="event-block held" style={{ background: behindWhite(held.item) }}>
+            <strong>{held.item.title}</strong>
+            <small>{aim ? `${format(aim, { weekday: "short" })}${held.item.all_day ? "" : ` ${clock(aim)}`}` : "Let go to cancel"}</small>
+          </div>
+        )}
+      </DragOverlay>
+    </DndContext>
+  );
+}
+
+function TopDay({ day, children }: { day: string; children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `top ${day}`, data: { day, hours: false } });
+  return <div ref={setNodeRef} className={isOver ? "over" : ""}>{children}</div>;
+}
+
+function TopItem({ item, day, onOpen }: { item: CalendarItem; day: string; onOpen: (item: CalendarItem) => void }) {
+  const mine = item.type === "event";
+  const { setNodeRef, listeners, isDragging } = useDraggable({
+    id: `top ${mine ? keyOf(item) : `${item.type} ${item.title}`} ${day}`, data: { item, day }, disabled: !mine,
+  });
+  return (
+    <button
+      ref={setNodeRef} {...listeners} title={item.title} onClick={() => onOpen(item)}
+      className={`chip ${item.type}${"done" in item && item.done ? " done" : ""}${isDragging ? " lifted" : ""}`}
+    >
+      <i className={`dot ${item.type}`} style={dotColor(item)} />
+      <span>{item.title}</span>
+    </button>
+  );
+}
+
+function HourColumn({ day, onAdd, children }: { day: string; onAdd: (time: string) => void; children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `hours ${day}`, data: { day, hours: true } });
+  return (
+    // For a mouse or finger only: the Event button does the same from the keyboard.
+    <div
+      ref={setNodeRef} className={isOver ? "hours over" : "hours"}
+      onClick={(e) => {
+        if (e.target !== e.currentTarget) return;
+        const half = Math.min(47, Math.max(0, Math.floor((e.clientY - e.currentTarget.getBoundingClientRect().top) / (HOUR_PX / 2))));
+        onAdd(`${String(Math.floor(half / 2)).padStart(2, "0")}:${half % 2 ? "30" : "00"}`);
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function EventBlock({ block, day, onOpen }: { block: Block; day: string; onOpen: (item: CalendarItem) => void }) {
+  const { item, from, to, lane, lanes } = block;
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: `${keyOf(item)} ${day}`, data: { item, day } });
+  return (
+    <button
+      ref={setNodeRef} {...listeners} className={`event-block${isDragging ? " lifted" : ""}`} onClick={() => onOpen(item)}
+      title={`${item.title}, ${clock(item.start)} – ${clock(item.end)}`}
+      style={{
+        top: (from / 60) * HOUR_PX + 1, height: ((to - from) / 60) * HOUR_PX - 2,
+        left: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)`, background: behindWhite(item),
+      }}
+    >
+      <strong>{item.title}</strong><small>{clock(item.start)}</small>
+    </button>
+  );
+}
+
+/** On a phone seven columns are too thin to read, so the week is a list. */
+function WeekList({ today, items = [], launches, dialog, days }: Shared) {
+  return (
+    <div className="stack week-list">
+      {days.map((d) => {
+        const [found, rockets] = [items.filter((i) => covers(i, d)), launches.filter((l) => l.day === d)];
+        return (
+          <section key={d} className="card" aria-current={d === today ? "date" : undefined}>
+            <header className="card-head">
+              <h2>{format(d, { weekday: "long" })} <span className="muted">{format(d, { month: "short", day: "numeric" })}</span></h2>
+              <button className="icon-button" aria-label={`Add an event on ${longDay(d)}`} onClick={() => dialog.add(d)}><Plus size={18} /></button>
+            </header>
+            {!found.length && !rockets.length && <p className="muted">Nothing planned.</p>}
+            <ul className="list">
+              {found.map((i, n) => <ItemRow key={n} item={i} onOpen={dialog.open} />)}
+              {rockets.map((l) => <LaunchRow key={l.id} launch={l} />)}
+            </ul>
+          </section>
+        );
+      })}
+      <Mochi className="corner" />
+    </div>
+  );
+}
+
 /* ---------- Event editing ---------- */
 
-export function blank(day: string): Occurrence {
+export function blank(day: string, time = "09:00"): Occurrence {
   return {
     title: "", notes: "", location: "", color: COLORS[0], all_day: false,
-    start: `${day}T09:00`, end: `${day}T10:00`,
+    start: `${day}T${time}`, end: later(`${day}T${time}`, 0, 60).slice(0, 16),
   };
 }
 

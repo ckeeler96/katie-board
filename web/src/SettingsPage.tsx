@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { type Settings, useSave } from "./api";
+import { MochiOverEdge } from "./Mochi";
 import { OuraSettings } from "./Oura";
 import { chooseTheme, currentTheme, themes } from "./theme";
 import { Field, Form } from "./ui";
@@ -13,7 +14,8 @@ export function SettingsPage({ settings }: { settings: Settings }) {
     <>
       <header className="page-head"><h1>Settings</h1></header>
       <div className="narrow stack">
-        <section className="card">
+        <section className="card peeked">
+          <MochiOverEdge />
           <h2>Name</h2>
           <Form
             submit={save.isSuccess && name === settings.display_name ? "Saved" : "Save"}

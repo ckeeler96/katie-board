@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type Launch, useGet } from "./api";
+import { toDay } from "./dates";
 import { say } from "./toast";
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -84,10 +85,19 @@ export function useLiftoff(day: string, done: number, total: number) {
 
 const HOUR = 3_600_000;
 
-export function LaunchCard() {
-  const data = useGet<{ next: Launch | null; checking: boolean }>("/launches", {
+const useLaunches = () =>
+  useGet<{ next: Launch | null; coming: Launch[]; checking: boolean }>("/launches", {
     refetchInterval: (query) => (query.state.data?.checking ? 2000 : 5 * 60_000),
   }).data;
+
+/** The next few SpaceX launches by day, for the calendar. Left out while only the month is known. */
+export function useLaunchDays(): (Launch & { day: string })[] {
+  return (useLaunches()?.coming ?? []).filter((l) => l.known_to !== "month")
+    .map((l) => ({ ...l, day: l.known_to === "minute" ? toDay(new Date(l.at)) : l.at.slice(0, 10) }));
+}
+
+export function LaunchCard() {
+  const data = useLaunches();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);

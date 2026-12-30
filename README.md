@@ -90,7 +90,8 @@ docker compose up -d
 - **Daily** – habits and vitamins with streaks, on any days of the week; vitamin doses, up to six a day,
   where past days keep the dose taken then; Oura numbers once connected; water, mood and energy; a note
   for each day; and to-dos, which also show on the calendar when they have a due date.
-- **Calendar** – one-time, all-day and repeating events; change or cancel a single date of a series.
+- **Calendar** – month and week views; one-time, all-day and repeating events; drag an event to move it, or
+  change or cancel a single date of a series. Bible readings and SpaceX launches can be hidden.
   `GET /api/calendar` also includes trips, flights, drives and Bible readings.
 - **Bible** – one-year plans (choose which book comes next as you go, Genesis to Revelation, or Old and
   New Testament together) and studies of individual books, paced or not. Progress, streaks, catch-up

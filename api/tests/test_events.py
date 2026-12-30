@@ -98,3 +98,51 @@ def test_feed_combines_everything_in_order(api):
     items = api.get("/api/calendar", params={"from": "2027-01-04", "to": "2027-01-04"}).json()
     assert [(i["type"], i["title"]) for i in items] == [
         ("trip", "Trip"), ("reading", "Genesis 1–3"), ("flight", "UA0123 ORD → SXM"), ("event", "Class")]
+
+
+def test_moving_keeps_the_length_and_can_be_undone(api):
+    api.post("/api/events", json=event(start="2027-01-04T22:30", end="2027-01-05T00:30"))
+    result = api.post("/api/events/1/move", json={"start": "2027-01-31T23:15"}).json()
+    assert result["label"] == "Moved “Class” to Sun, Jan 31, 11:15 PM"
+    moved = api.get("/api/events/1").json()
+    assert (moved["start"], moved["end"]) == ("2027-01-31T23:15:00", "2027-02-01T01:15:00")
+    # A later change to something else survives the undo.
+    api.put("/api/events/1", json=event(title="Renamed", start=moved["start"], end=moved["end"]))
+    assert api.post(f"/api/undo/{result['undo']}").status_code == 204
+    back = api.get("/api/events/1").json()
+    assert (back["title"], back["start"], back["end"]) == ("Renamed", "2027-01-04T22:30:00", "2027-01-05T00:30:00")
+
+
+def test_moving_an_all_day_event_ignores_the_time(api):
+    api.post("/api/events", json=event(all_day=True, start="2027-01-04", end="2027-01-06"))
+    assert api.post("/api/events/1/move", json={"start": "2027-01-10T15:00"}).json()["label"] == "Moved “Class” to Sun, Jan 10"
+    moved = api.get("/api/events/1").json()
+    assert (moved["start"], moved["end"]) == ("2027-01-10T00:00:00", "2027-01-12T00:00:00")
+
+
+def test_moving_one_date_of_a_repeating_event(api):
+    api.post("/api/events", json=event(recurrence={"freq": "weekly", "count": 3}))
+    move = lambda start, occurrence="2027-01-11T09:00": api.post(
+        "/api/events/1/move", json={"start": start, "occurrence": occurrence})
+    first = move("2027-01-12T14:00").json()
+    assert first["label"].endswith("just this once")
+    expected = ["2027-01-04T09:00:00", "2027-01-12T14:00:00", "2027-01-18T09:00:00"]
+    assert dates(api, "2027-01-01", "2027-01-31") == expected
+    # Moved again, it is still the same date of the series, and undo goes back one step at a time.
+    second = move("2027-01-13T08:00").json()
+    assert dates(api, "2027-01-01", "2027-01-31")[1] == "2027-01-13T08:00:00"
+    api.post(f"/api/undo/{second['undo']}")
+    assert dates(api, "2027-01-01", "2027-01-31") == expected
+    assert api.post("/api/events/1/move", json={"start": "2027-01-12T14:00"}).status_code == 422
+    assert move("2027-01-12T14:00", "2027-01-12T09:00").status_code == 404
+    api.delete("/api/events/1/occurrences/2027-01-18T09:00:00")
+    assert move("2027-01-19T09:00", "2027-01-18T09:00").status_code == 404
+
+
+def test_moving_keeps_what_was_changed_on_that_date(api):
+    api.post("/api/events", json=event(recurrence={"freq": "daily", "count": 2}))
+    api.put("/api/events/1/occurrences/2027-01-05T09:00:00",
+            json=event(title="Special", start="2027-01-05T10:00", end="2027-01-05T13:00"))
+    api.post("/api/events/1/move", json={"start": "2027-01-06T10:00", "occurrence": "2027-01-05T09:00"})
+    item = api.get("/api/calendar", params={"from": "2027-01-06", "to": "2027-01-06"}).json()[0]
+    assert (item["title"], item["start"], item["end"]) == ("Special", "2027-01-06T10:00:00", "2027-01-06T13:00:00")

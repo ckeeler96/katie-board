@@ -2,7 +2,8 @@ import { BookHeart, Pencil, Plus, Search, Star, WifiOff } from "lucide-react";
 import { useState } from "react";
 import { type Book, type Books, type BookStatus, type FoundBook, useGet, useSave } from "./api";
 import { format, toDate } from "./dates";
-import { useLiftoff } from "./Rocket";
+import { Mochi } from "./Mochi";
+import { LaunchPad, useLiftoff } from "./Rocket";
 import { Choice, DeleteButton, Dialog, ErrorText, Field, Form, Ring, Stepper } from "./ui";
 
 /** While covers are on their way, or waiting for the internet, keep asking how it's going. */
@@ -80,14 +81,13 @@ export function BooksPage({ today }: { today: string }) {
               </p>
               <button className="button small" onClick={() => setSetting(true)}>{goal ? "Change goal" : "Set a goal"}</button>
             </div>
-            {done.length > 0 && (
-              <div className="shelf" role="group" aria-label={`Finished in ${year}`}>
-                {[...done].reverse().map((b) => (
-                  <button key={b.id} className={`spine tone-${(b.id % 5) + 1}`} title={b.title} onClick={() => setOpen(b)}
-                    style={{ height: 118 + ((b.id * 37) % 5) * 9 }}><span>{b.title}</span></button>
-                ))}
-              </div>
-            )}
+            <div className="shelf" role="group" aria-label={`Finished in ${year}`}>
+              {[...done].reverse().map((b) => (
+                <button key={b.id} className={`spine tone-${(b.id % 5) + 1}`} title={b.title} onClick={() => setOpen(b)}
+                  style={{ height: 118 + ((b.id * 37) % 5) * 9 }}><span>{b.title}</span></button>
+              ))}
+              <Mochi outfit="glasses" /><LaunchPad />
+            </div>
           </section>
           <div className="home-grid">
             <div className="stack">

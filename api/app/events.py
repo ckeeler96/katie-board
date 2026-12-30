@@ -206,6 +206,50 @@ def change_occurrence(event_id: int, occurrence: datetime, body: Occurrence):
     _save_exception(event_id, occurrence, body.model_dump_json())
 
 
+class Move(Body):
+    start: NaiveDatetime
+    occurrence: NaiveDatetime | None = Field(None, description="For a repeating event: which date to move, from the calendar feed")
+
+
+@router.post("/events/{event_id}/move")
+def move_event(event_id: int, body: Move):
+    """Dragged to another time. It stays as long as it was, and a repeating event moves on that one date only."""
+    with db.tx() as conn:
+        row = get_or_404(conn, "events", event_id)
+        _, event = _load(row)
+        start = datetime.combine(body.start, time()) if event.all_day else body.start
+        if event.recurrence is None:
+            before = {"start": row["start"], "end": row["end"]}
+            old = event
+        else:
+            if body.occurrence is None:
+                raise HTTPException(422, "Say which date of this repeating event to move")
+            if not _starts(event, body.occurrence, body.occurrence):
+                raise HTTPException(404, "The event does not occur at that time")
+            key = {"event_id": event_id, "occurrence": body.occurrence.isoformat()}
+            kept = conn.execute(
+                "SELECT * FROM event_exceptions WHERE event_id = ? AND occurrence = ?", list(key.values())).fetchone()
+            if kept and not kept["override"]:
+                raise HTTPException(404, "That date was removed")
+            old = Occurrence(**json.loads(kept["override"])) if kept else Occurrence(
+                **event.model_dump(exclude={"recurrence", "start", "end"}),
+                start=body.occurrence, end=body.occurrence + (event.end - event.start))
+            # That date may have been made all-day, or given a time, on its own.
+            start = datetime.combine(body.start, time()) if old.all_day else body.start
+        try:
+            new = {"start": start.isoformat(), "end": (start + (old.end - old.start)).isoformat()}
+        except OverflowError:
+            raise HTTPException(422, "Choose a nearer date") from None
+        when = f"{start:%a, %b} {start.day}" + ("" if old.all_day else f", {start.hour % 12 or 12}:{start:%M %p}")
+        label = f"Moved “{old.title}” to {when}" + (", just this once" if event.recurrence else "")
+        if event.recurrence is None:
+            db.update(conn, "events", event_id, new)
+            return undo.changed(conn, "events", event_id, before, label)
+        override = Occurrence(**{**old.model_dump(mode="json"), **new}).model_dump_json()
+        conn.execute("INSERT OR REPLACE INTO event_exceptions VALUES (?, ?, ?)", [*key.values(), override])
+        return undo.replaced(conn, "event_exceptions", key, kept, label)
+
+
 @router.delete("/events/{event_id}/occurrences/{occurrence}")
 def cancel_occurrence(event_id: int, occurrence: datetime):
     """Remove one date of a repeating event."""

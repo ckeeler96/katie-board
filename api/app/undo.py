@@ -66,6 +66,11 @@ def replaced(conn, table: str, key: dict, before: sqlite3.Row | None, label: str
     return _keep(conn, label, {"rows": rows, "links": [], "drop": [[table, key]]})
 
 
+def changed(conn, table: str, row_id: int, before: dict, label: str) -> dict:
+    """Offer Undo for a small change: put just these columns back, leaving any later edit to the rest alone."""
+    return _keep(conn, label, {"rows": [], "links": [], "drop": [], "set": [[table, row_id, before]]})
+
+
 @router.post("/undo/{token}", status_code=204)
 def undo(token: str):
     try:
@@ -77,6 +82,8 @@ def undo(token: str):
             steps = json.loads(kept["steps"])
             for table, key in steps["drop"]:
                 conn.execute(f"DELETE FROM {table} WHERE {' AND '.join(f'{k} = ?' for k in key)}", list(key.values()))
+            for table, row_id, values in steps.get("set", []):
+                db.update(conn, table, row_id, values)
             for table, row in steps["rows"]:
                 db.insert(conn, table, row)
             for table, rowid, column, value in steps["links"]:

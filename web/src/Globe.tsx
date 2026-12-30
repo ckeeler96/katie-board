@@ -56,18 +56,30 @@ function viewOf(route: Route): { center: Point; zoom: number } {
   return { center, zoom: Math.min(Math.max(zoom, 1), MAX_ZOOM) };
 }
 
-export function Globe({ map, live, onShow }: { map: TravelMap; live: Live[]; onShow: (key?: string) => void }) {
+type Props = {
+  map: TravelMap; live: Live[]; onShow: (key?: string) => void;
+  only?: string[]; // play just these, in order, until onAll
+  onAll: () => void;
+};
+
+export function Globe({ map, live, onShow, only, onAll }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [paused, setPaused] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [index, setIndex] = useState(0);
 
-  const flying = live.filter((l) => l.position && l.phase === "en_route");
+  const flying = only ? [] : live.filter((l) => l.position && l.phase === "en_route");
   const routes = useMemo(() => routesOf(map), [map]);
   // What's ahead first, then past trips from the newest back.
   const tour = useMemo(
-    () => [...routes.filter((r) => r.status === "planned"), ...routes.filter((r) => r.status === "been").reverse()],
-    [routes],
+    () => only
+      ? routes.filter((r) => only.includes(r.key))
+      : [...routes.filter((r) => r.status === "planned"), ...routes.filter((r) => r.status === "been").reverse()],
+    [routes, only],
   );
+  useEffect(() => {
+    setIndex(0);
+    if (only && !matchMedia("(prefers-reduced-motion: reduce)").matches) setPaused(false);
+  }, [only]);
   const airborne = flying.length ? routes.find((r) => r.flight === flying[0].flight_id) : undefined;
   const turn = tour.length ? index % tour.length : 0;
   const current: Route | undefined = airborne ?? tour[turn];
@@ -344,6 +356,7 @@ export function Globe({ map, live, onShow }: { map: TravelMap; live: Live[]; onS
       )}
       <figcaption>
         <span>{caption}{tour.length > 1 && !airborne && <small> · {turn + 1} of {tour.length}</small>}</span>
+        {only && <button className="button small" onClick={onAll}>Show all</button>}
       </figcaption>
       <p className="legend"><i className="been" /> Been <i className="planned" /> Planned</p>
     </figure>

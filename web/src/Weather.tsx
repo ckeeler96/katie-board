@@ -4,6 +4,7 @@ import {
 import { useState } from "react";
 import { type Forecast, type Town, useGet, useSave, type Weather, type WeatherAlert, type WeatherPlace } from "./api";
 import { clock, format } from "./dates";
+import { Mochi } from "./Mochi";
 import { TownField, townArea } from "./Towns";
 import { DeleteButton, Dialog, ErrorText } from "./ui";
 
@@ -32,6 +33,17 @@ export const useWeather = () =>
 export function useFalling() {
   const now = useWeather().data?.places[0]?.forecast?.now;
   return now && sky(now.code).wet;
+}
+
+/** Mochi dresses for whatever it's doing there. */
+function MochiOutside({ now }: { now: Forecast["now"] }) {
+  const wet = !!sky(now.code).wet;
+  return (
+    <Mochi
+      className="outside-cat" night={!now.is_day} umbrella={wet}
+      outfit={now.feels <= 40 ? "scarf" : now.is_day && now.code <= 2 ? "shades" : undefined}
+    />
+  );
 }
 
 /** The one thing worth knowing before walking out the door. */
@@ -155,6 +167,7 @@ export function WeatherPage() {
           <h2>Where are you?</h2>
           <TownField label="Your town" onPick={pick} />
           <ErrorText error={add.error} />
+          <Mochi className="corner" />
         </section>
       )}
       {place && <PlaceWeather key={place.id} place={place} isMain={place === data!.places[0]} />}
@@ -184,12 +197,15 @@ function PlaceWeather({ place, isMain }: { place: WeatherPlace; isMain: boolean 
     <>
       {place.alerts.map((a) => <Alert key={a.event} alert={a} />)}
       {place.alerts_known === false && <p className="muted">Severe weather warnings can't be checked right now. See <a href="https://www.weather.gov/" target="_blank" rel="noreferrer">weather.gov</a>.</p>}
-      {!forecast && <section className="card"><h2>{place.name}</h2><p className="muted">{place.failed ? "The forecast can't be reached right now. It will be tried again in a couple of minutes." : "Getting the forecast…"}</p></section>}
+      {!forecast && <section className="card"><h2>{place.name}</h2><p className="muted">{place.failed ? "The forecast can't be reached right now. It will be tried again in a couple of minutes." : "Getting the forecast…"}</p><Mochi className="corner" /></section>}
       {forecast && (
         <div className="home-grid">
           <div className="stack">
             <section className="card">
-              <div><h2>{place.name}</h2><p className="muted">{townArea(place)}</p></div>
+              <header className="card-head">
+                <div className="grow"><h2>{place.name}</h2><p className="muted">{townArea(place)}</p></div>
+                <MochiOutside now={forecast.now} />
+              </header>
               <Now forecast={forecast} />
               {tip && <p>{tip}</p>}
               <dl className="weather-facts">

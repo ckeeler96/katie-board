@@ -1,12 +1,13 @@
 import { useQueries } from "@tanstack/react-query";
-import { ArrowUp, Car, MapPin, Pencil, Plane, Plus, X } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { ArrowUp, Car, Luggage, MapPin, Pencil, Plane, Play, Plus, X } from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   api, type Airport, ApiError, type Drive, type Flight, type Live, type Place, type Status, type Town, type TravelMap, type Trip, useGet, useSave,
 } from "./api";
 import { addDays, clock, dayRange, shortDay, toDate } from "./dates";
 import { Globe } from "./Globe";
 import { countryName, SearchField, TownField, townArea } from "./Towns";
+import { Mochi } from "./Mochi";
 import { Choice, DeleteButton, Dialog, ErrorText, Field, Form } from "./ui";
 
 const HOUR = 3_600_000;
@@ -16,7 +17,8 @@ type Editing =
   | { kind: "trip"; trip?: Trip }
   | { kind: "flight"; flight?: Flight; trip?: Trip; day?: string }
   | { kind: "drive"; drive?: Drive; trip?: Trip }
-  | { kind: "place"; place?: Place; trip?: Trip };
+  | { kind: "place"; place?: Place; trip?: Trip }
+  | { kind: "choose" };
 
 /** Flights close enough to now that the server will look for the plane. */
 function useLive(routes: Flight[]): Live[] {
@@ -44,12 +46,25 @@ export default function TravelPage({ today }: { today: string }) {
   const live = useLive(map.data?.routes ?? []);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [shown, setShown] = useState<string>(); // what the globe is playing
+  const [playing, setPlaying] = useState<number | null>(null); // a trip the globe is playing by itself
+  const world = useRef<HTMLElement>(null);
+  const only = useMemo(() => {
+    const legs = playing === null || !map.data ? [] : [
+      ...map.data.routes.filter((f) => f.trip_id === playing).map((f) => `f${f.id}`),
+      ...map.data.drives.filter((d) => d.trip_id === playing).map((d) => `d${d.id}`),
+    ];
+    return legs.length ? legs : undefined;
+  }, [playing, map.data]);
+  const play = (trip: Trip) => {
+    setPlaying(trip.id);
+    world.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
   if (!map.data || !trips.data) return <ErrorText error={map.error ?? trips.error} />;
 
   const { routes, drives, places, next_trip: next, totals, countries } = map.data;
   const card = (trip: Trip) => (
     <TripCard
-      key={trip.id} trip={trip} onEdit={setEditing}
+      key={trip.id} trip={trip} onEdit={setEditing} onPlay={play} playing={!!only && playing === trip.id}
       flights={routes.filter((f) => f.trip_id === trip.id)} places={places.filter((p) => p.trip_id === trip.id)}
       drives={drives.filter((d) => d.trip_id === trip.id)}
     />
@@ -70,15 +85,10 @@ export default function TravelPage({ today }: { today: string }) {
     <>
       <header className="page-head">
         <h1>Travel</h1>
-        <div className="row push wrap">
-          <button className="button" onClick={() => setEditing({ kind: "place" })}><MapPin size={17} /> Place</button>
-          <button className="button" onClick={() => setEditing({ kind: "flight" })}><Plane size={17} /> Flight</button>
-          <button className="button" onClick={() => setEditing({ kind: "drive" })}><Car size={17} /> Road trip</button>
-          <button className="button primary" onClick={() => setEditing({ kind: "trip" })}><Plus size={18} /> Trip</button>
-        </div>
+        <button className="button primary push" aria-haspopup="dialog" onClick={() => setEditing({ kind: "choose" })}><Plus size={18} /> Add travel</button>
       </header>
-      <section className="world">
-        <Globe map={map.data} live={live} onShow={setShown} />
+      <section className="world" ref={world}>
+        <Globe map={map.data} live={live} onShow={setShown} only={only} onAll={() => setPlaying(null)} />
         <div className="world-side">
           {live.map((l) => <LiveCard key={l.flight_id} live={l} flight={routes.find((f) => f.id === l.flight_id)} />)}
           {showing ? <Showing outing={showing} today={today} /> : !soonest && (
@@ -87,13 +97,16 @@ export default function TravelPage({ today }: { today: string }) {
               <p>Add a flight or a road trip to see it on the globe.</p>
             </div>
           )}
-          {soonest && (
-            <div className="next-up">
-              <small>Next up</small>
-              <p><strong>{soonest.trip ?? soonest.title}</strong> · {inDays(daysFrom(today, soonest.first))}</p>
-              <small>{dayRange(soonest.first, soonest.last)}</small>
-            </div>
-          )}
+          <div className="crew">
+            {soonest && (
+              <div className="next-up">
+                <small>Next up</small>
+                <p><strong>{soonest.trip ?? soonest.title}</strong> · {inDays(daysFrom(today, soonest.first))}</p>
+                <small>{dayRange(soonest.first, soonest.last)}</small>
+              </div>
+            )}
+            <Mochi className="astronaut" outfit="helmet" />
+          </div>
           <dl className="totals">
             <div><dd>{totals.countries_been}</dd><dt>{totals.countries_been === 1 ? "country" : "countries"}</dt></div>
             {totals.miles_driven > 0 && <div><dd>{totals.miles_driven.toLocaleString()}</dd><dt>miles driven</dt></div>}
@@ -113,6 +126,16 @@ export default function TravelPage({ today }: { today: string }) {
       {past.length > 0 && <h2>Past trips</h2>}
       <div className="trips">{past.map(card)}</div>
 
+      {editing?.kind === "choose" && (
+        <Dialog title="Add travel" onClose={() => setEditing(null)}>
+          <div className="more-links">
+            <button onClick={() => setEditing({ kind: "trip" })}><Luggage size={22} aria-hidden /><span>Trip<small>Dates and notes, with flights, drives and places inside</small></span></button>
+            <button onClick={() => setEditing({ kind: "flight" })}><Plane size={22} aria-hidden /><span>Flight<small>Shows on the globe, and live on the day</small></span></button>
+            <button onClick={() => setEditing({ kind: "drive" })}><Car size={22} aria-hidden /><span>Road trip<small>With all its stops</small></span></button>
+            <button onClick={() => setEditing({ kind: "place" })}><MapPin size={22} aria-hidden /><span>Place<small>Somewhere you've been or want to go</small></span></button>
+          </div>
+        </Dialog>
+      )}
       {editing?.kind === "trip" && <TripForm trip={editing.trip} today={today} onClose={() => setEditing(null)} />}
       {editing?.kind === "flight" && (
         <FlightForm flight={editing.flight} trip={editing.trip} day={editing.day} trips={trips.data} today={today} onClose={() => setEditing(null)} />
@@ -223,10 +246,13 @@ function LiveCard({ live, flight }: { live: Live; flight?: Flight }) {
   );
 }
 
-function TripCard(props: { trip: Trip; flights: Flight[]; drives: Drive[]; places: Place[]; onEdit: (e: Editing) => void }) {
+function TripCard(props: {
+  trip: Trip; flights: Flight[]; drives: Drive[]; places: Place[]; playing: boolean;
+  onEdit: (e: Editing) => void; onPlay: (trip: Trip) => void;
+}) {
   const { trip } = props;
   return (
-    <section className="card">
+    <section className={props.playing ? "card playing" : "card"}>
       <header className="card-head">
         <div className="grow">
           <h2>{trip.name}</h2>
@@ -241,6 +267,11 @@ function TripCard(props: { trip: Trip; flights: Flight[]; drives: Drive[]; place
       </header>
       {trip.notes && <p className="notes-text">{trip.notes}</p>}
       <Stops flights={props.flights} drives={props.drives} places={props.places} onEdit={props.onEdit} />
+      {props.flights.length + props.drives.length > 0 && (
+        <button className="button" aria-label={`Play ${trip.name} on the globe`} aria-pressed={props.playing} onClick={() => props.onPlay(trip)}>
+          <Play size={16} aria-hidden /> {props.playing ? "Playing on the globe" : "Play on the globe"}
+        </button>
+      )}
       <div className="row wrap">
         <button className="button small" onClick={() => props.onEdit({ kind: "flight", trip, day: props.flights.length ? trip.end_date : trip.start_date })}><Plus size={15} /> Flight</button>
         <button className="button small" onClick={() => props.onEdit({ kind: "drive", trip })}><Plus size={15} /> Drive</button>

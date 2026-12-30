@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { type OuraDay, type OuraNumbers, type OuraStatus, useGet, useSave } from "./api";
 import { addDays, shortDay } from "./dates";
-import { ErrorText, Field, Form, Stepper } from "./ui";
+import { Mochi } from "./Mochi";
+import { Trend } from "./Trend";
+import { ErrorText, Field, Form, Ring, Stepper } from "./ui";
 
 const REFRESH = { refetchInterval: 5 * 60_000 }; // the board itself asks Oura about once an hour
 const onTheMac = ["localhost", "127.0.0.1"].includes(location.hostname);
@@ -16,7 +18,7 @@ const duration = (seconds: number) => {
 const shortDuration = (seconds: number) => duration(seconds).replace(" h ", "h ").replace(" min", "m");
 
 /** Only there once Oura is connected, or while there are saved numbers to look back on. */
-export function OuraCard({ day, isToday }: { day: string; isToday: boolean }) {
+export function OuraCard({ day, isToday, rings }: { day: string; isToday: boolean; rings?: boolean }) {
   const { data, error } = useGet<OuraDay>(`/oura/days/${day}`, REFRESH);
   if (error) return <ErrorText error={error} />;
   if (!data || (!data.connected && !data.days_saved && !data.problem)) return null;
@@ -30,11 +32,11 @@ export function OuraCard({ day, isToday }: { day: string; isToday: boolean }) {
     <section className="card">
       <h2>Oura</h2>
       {n ? (
-        <dl className="oura">
+        <dl className={rings ? "oura with-rings" : "oura"}>
           {scores.map((s) => (
             <div key={s.name}>
               <dt>{s.name}</dt>
-              <dd className="score">{s.score ?? "–"}</dd>
+              <dd className="score">{rings ? <Ring share={(s.score ?? 0) / 100} text={String(s.score ?? "–")} label={`${s.name} ${s.score ?? "not known"}`} /> : s.score ?? "–"}</dd>
               {s.detail && <dd><small>{s.detail}</small></dd>}
             </div>
           ))}
@@ -59,27 +61,30 @@ export function OuraLine({ day }: { day: string }) {
 
 /* ---------- Its own page ---------- */
 
-const average = (days: OuraNumbers[], pick: (d: OuraNumbers) => number | null) => {
-  const found = days.map(pick).filter((n) => n !== null);
-  return found.length ? found.reduce((a, b) => a + b, 0) / found.length : null;
-};
+type Pick = (d: OuraNumbers) => number | null;
+const charts: { name: string; pick: Pick; kind: "line" | "bars"; show: (n: number) => string; tick: (n: number) => string; adds?: boolean }[] = [
+  { name: "Sleep score", pick: (d) => d.sleep, kind: "line", show: String, tick: String },
+  { name: "Time asleep", pick: (d) => d.asleep_seconds && d.asleep_seconds / 3600, kind: "bars", show: (h) => shortDuration(h * 3600), tick: (h) => `${h}h` },
+  { name: "Readiness", pick: (d) => d.readiness, kind: "line", show: String, tick: String },
+  { name: "Activity", pick: (d) => d.activity, kind: "line", show: String, tick: String, adds: true },
+  { name: "Steps", pick: (d) => d.steps, kind: "bars", show: (n) => n.toLocaleString(), tick: (n) => (n ? `${n / 1000}K` : "0"), adds: true },
+];
+
+/** Just for fun: a step is about 0.7 m, and a Falcon 9 is 70 m tall. */
+const inFalcons = (steps: number) => Math.round(steps / 100);
 
 export function OuraPage({ today }: { today: string }) {
   const [chosen, setChosen] = useState<string | null>(null); // null follows today, past midnight too
   const day = chosen ?? today;
+  const [span, setSpan] = useState(30);
+  const [pointed, setPointed] = useState<string | null>(null); // the day under the pointer, on every chart at once
   const recent = useGet<OuraNumbers[]>("/oura/days", REFRESH);
   const status = useGet<OuraStatus>("/oura", REFRESH).data;
   const go = (next: string) => setChosen(next >= today ? null : next);
-  const week = recent.data?.filter((d) => d.day > addDays(today, -7)) ?? [];
   const whole = (n: number | null) => (n === null ? "–" : Math.round(n).toLocaleString());
-  const weekAsleep = average(week, (d) => d.asleep_seconds);
-  const rows = [
-    { name: "Sleep", value: whole(average(week, (d) => d.sleep)) },
-    { name: "Time asleep", value: weekAsleep === null ? "–" : shortDuration(weekAsleep) },
-    { name: "Readiness", value: whole(average(week, (d) => d.readiness)) },
-    { name: "Activity", value: whole(average(week, (d) => d.activity)) },
-    { name: "Steps", value: whole(average(week, (d) => d.steps)) },
-  ];
+  const byDay = new Map(recent.data?.map((d) => [d.day, d]));
+  const days = Array.from({ length: span }, (_, i) => addDays(today, i - span + 1));
+  const steps = byDay.get(day)?.steps;
   if (status && !status.connected && !status.days_saved)
     return (
       <section className="card">
@@ -94,21 +99,34 @@ export function OuraPage({ today }: { today: string }) {
         <Stepper unit="day" lastReached={day === today} onStep={(by) => go(addDays(day, by))}>
           <h1>{day === today ? "Today" : shortDay(day)}</h1>
         </Stepper>
+        <div className="tabs" role="group" aria-label="Show on the charts">
+          {[7, 30].map((n) => <button key={n} aria-pressed={span === n} onClick={() => setSpan(n)}>{n} days</button>)}
+        </div>
       </header>
       <ErrorText error={recent.error} />
-      <div className="stack">
-        <OuraCard day={day} isToday={day === today} />
-        {week.length > 0 && (
-          <section className="card">
-            <h2>7-day average</h2>
-            <dl className="oura averages">
-              {rows.map((r) => <div key={r.name}><dt>{r.name}</dt><dd className="score">{r.value}</dd></div>)}
-            </dl>
-          </section>
-        )}
-        {!!recent.data?.length && (
-          <section className="card">
-            <h2>Last 30 days</h2>
+      <OuraCard day={day} isToday={day === today} rings />
+      {!!recent.data?.length && (
+        <>
+          <div className="trends">
+            {charts.map((c) => (
+              <Trend
+                key={c.name} name={c.name} kind={c.kind} show={c.show} tick={c.tick}
+                points={days.map((d) => { const n = byDay.get(d); return { day: d, value: n ? c.pick(n) : null }; })}
+                unfinished={c.adds ? today : undefined}
+                picked={day} pointed={pointed} onPoint={setPointed} onPick={go}
+              />
+            ))}
+            <section className="card cat-nap">
+              <h2>Mochi's sleep score</h2>
+              <Mochi night />
+              <p><strong>100.</strong> <span className="muted">Every single night. No ring needed.</span></p>
+              {!!steps && steps >= 500 && (
+                <p className="falcons">🚀 <span>{day === today ? "Your steps so far today" : "Your steps that day"} would stretch as far as about <strong>{inFalcons(steps)} Falcon 9s</strong> lying end to end.</span></p>
+              )}
+            </section>
+          </div>
+          <details className="card">
+            <summary>Every number, last 30 days</summary>
             <table className="recent oura-days">
               <thead>
                 <tr><th scope="col">Day</th><th scope="col">Sleep</th><th scope="col">Asleep</th><th scope="col">Ready</th><th scope="col">Active</th><th scope="col">Steps</th></tr>
@@ -126,9 +144,9 @@ export function OuraPage({ today }: { today: string }) {
                 ))}
               </tbody>
             </table>
-          </section>
-        )}
-      </div>
+          </details>
+        </>
+      )}
     </>
   );
 }

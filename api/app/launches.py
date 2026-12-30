@@ -67,4 +67,6 @@ def next_launch():
         threading.Thread(target=_fetch, daemon=True).start()
     coming = [x for x in _state["launches"] if x["known_to"] != "minute"
               or datetime.fromisoformat(x["at"]) + GONE_AFTER > utcnow()]
-    return {"next": coming[0] if enabled() and coming else None, "checking": _lock.locked()}
+    if not enabled():
+        coming = []
+    return {"next": coming[0] if coming else None, "coming": coming, "checking": _lock.locked()}

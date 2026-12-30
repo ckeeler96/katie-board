@@ -74,7 +74,7 @@ def test_outage_keeps_the_last_answer(api, service):
 def test_can_be_turned_off_and_needs_the_password(api, anon, service, monkeypatch):
     calls = service(launch(1, "2027-01-02T17:38:00Z"))
     monkeypatch.setenv("LAUNCHES", "false")
-    assert api.get("/api/launches").json() == {"next": None, "checking": False}
+    assert api.get("/api/launches").json() == {"next": None, "coming": [], "checking": False}
     assert calls == []
     anon.cookies.clear()
     assert anon.get("/api/launches").status_code == 401

@@ -1,15 +1,27 @@
 import { closestCenter, DndContext, type DragEndEvent, MouseSensor, TouchSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, rectSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ExternalLink, Flame, Pencil, Plus, Settings2 } from "lucide-react";
+import { BookOpen, ExternalLink, Flame, Pencil, Plus, Settings2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { type BibleBook, type Minutes, type Note, type Plan, type PlanDetail, type PlanPreview, type Reading, useGet, usePreview, useSave } from "./api";
 import { addDays, format, shortDay } from "./dates";
+import { Mochi } from "./Mochi";
 import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form, Ring } from "./ui";
 
 /** The ESV is copyrighted, so chapters open on Crossway's own site. */
 const esvLink = (book: string, chapter: number) =>
   `https://www.esv.org/${book.replaceAll(" ", "+")}+${chapter}/`;
+
+/** Several chapters on one ESV.org page: "Genesis 49-50;Exodus 1". */
+function esvLinkAll(readings: Reading[]) {
+  const runs: { book: string; from: number; to: number }[] = [];
+  for (const { book, chapter } of readings) {
+    const last = runs[runs.length - 1];
+    if (last?.book === book && last.to === chapter - 1) last.to = chapter;
+    else runs.push({ book, from: chapter, to: chapter });
+  }
+  return `https://www.esv.org/${runs.map((r) => `${r.book.replaceAll(" ", "+")}+${r.from}${r.to > r.from ? `-${r.to}` : ""}`).join(";")}/`;
+}
 
 const length = (minutes: number) =>
   minutes < 90 ? `about ${plural(minutes, "minute")}` : `about ${plural(Math.round(minutes / 60), "hour")}`;
@@ -168,6 +180,11 @@ function PlanView({ planId, today, children }: { planId: number; today: string; 
                 </button>
               )}
             </header>
+            {unreadToday.length > 0 && (
+              <a className="button primary read-today" href={esvLinkAll(unreadToday)} target="_blank" rel="noreferrer">
+                <BookOpen size={18} aria-hidden /> Read today's {unreadToday.length === 1 ? "chapter" : "chapters"} <ExternalLink size={14} aria-hidden />
+              </a>
+            )}
             <ReadingList plan={plan} today={today} />
             {overdue.length > 0 && (
               <div className="overdue">
@@ -290,14 +307,24 @@ function BookBubble(props: { book: string; first: boolean; onTap: () => void }) 
 
 function Chapters({ plan }: { plan: PlanDetail }) {
   const save = useSave();
-  const books = groupByBook(plan.readings);
+  const all = useGet<BibleBook[]>("/bible/books").data;
+  const books = [...groupByBook(plan.readings)];
+  const parts = (["old", "new"] as const).map((testament) => ({
+    name: testament === "old" ? "Old Testament" : "New Testament",
+    books: books.filter(([book]) => all?.find((b) => b.name === book)?.testament === testament),
+  })).filter((part) => part.books.length);
   return (
     <section className="card">
       <h2>All chapters</h2>
       <p className="muted">Open a book and tap chapters to mark them read or unread.</p>
       <ErrorText error={save.error} />
+      {parts.map((part) => {
+        const chapters = part.books.flatMap(([, readings]) => readings);
+        return (
+      <section key={part.name} className="testament" aria-label={part.name}>
+      <header><h3>{part.name}</h3><small>{chapters.filter((r) => r.read_on).length.toLocaleString()} of {plural(chapters.length, "chapter")}</small></header>
       <div className="book-list">
-        {[...books].map(([book, readings]) => {
+        {part.books.map(([book, readings]) => {
           const read = readings.filter((r) => r.read_on).length;
           return (
             <details key={book}>
@@ -324,6 +351,9 @@ function Chapters({ plan }: { plan: PlanDetail }) {
           );
         })}
       </div>
+      </section>
+        );
+      })}
     </section>
   );
 }
@@ -482,6 +512,7 @@ function Notes({ defaultBook, defaultChapter }: { defaultBook?: string; defaultC
           </article>
         ))}
       </div>
+      <Mochi night className="corner" />
       {editing && <NoteForm note={editing} onClose={() => setEditing(null)} />}
     </section>
   );

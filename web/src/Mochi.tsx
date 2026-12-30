@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { hearts } from "./hearts";
 import { say } from "./toast";
 
@@ -28,7 +28,25 @@ function Head({ eyes }: { eyes: Eyes }) {
 
 const Bow = () => <path className="ribbon" d="M50 61c-4-5-12-7-13-3s3 9 13 5c10 4 14-1 13-5s-9-2-13 3Z" />;
 
-function Sitting({ eyes }: { eyes: Eyes }) {
+export type Outfit = "helmet" | "shades" | "glasses" | "scarf" | "chef";
+
+/** Drawn over Mochi once the rest of her is there. */
+const outfits: Record<Outfit, ReactNode> = {
+  helmet: (
+    <>
+      <path className="suit" d="M29 105C24 80 36 60 50 60s26 20 21 45Z" />
+      <ellipse className="suit" cx="41" cy="104" rx="8.5" ry="5" /><ellipse className="suit" cx="59" cy="104" rx="8.5" ry="5" />
+      <path className="patch" d="M50 90c-8-5-9-12-4-12 2 0 4 1 4 3 0-2 2-3 4-3 5 0 4 7-4 12Z" />
+    </>
+  ),
+  shades: <path className="dark" d="M29 30h42v3h-2c0 8-3 11-8.5 11s-8-3-8.5-9h-4c-.5 6-3 9-8.5 9S31 41 31 33h-2Z" />,
+  glasses: <><circle className="rim" cx="39" cy="36" r="8.5" /><circle className="rim" cx="61" cy="36" r="8.5" /><path className="rim" d="M47.5 35q2.5-2 5 0" /></>,
+  scarf: <><path className="ribbon" d="M57 62l12 3-2 24-10-2Z" /><path className="ribbon" d="M27 53c12 9 34 9 46 0 3 5 2 9-2 11-12 6-30 6-42 0-4-2-5-6-2-11Z" /></>,
+  chef: <><path className="hat" d="M35 17c-9-3-9-17 2-18 3-11 23-11 26 0 11 1 11 15 2 18Z" /><path className="hat" d="M35 14h30v7q-15-4-30 0Z" /></>,
+};
+
+function Sitting({ eyes, outfit }: { eyes: Eyes; outfit?: Outfit }) {
+  const inSpace = outfit === "helmet";
   return (
     <svg viewBox="0 0 112 112" aria-hidden>
       <g className="mochi-tail">
@@ -37,7 +55,12 @@ function Sitting({ eyes }: { eyes: Eyes }) {
       </g>
       <path className="fur" d="M27 106C20 76 34 55 50 55s30 21 23 51Z" />
       <ellipse className="fur" cx="41" cy="104" rx="8.5" ry="5" /><ellipse className="fur" cx="59" cy="104" rx="8.5" ry="5" />
-      <Head eyes={eyes} /><Bow />
+      {inSpace && outfits.helmet}
+      <Head eyes={eyes} />
+      {inSpace
+        ? <><circle className="visor" cx="50" cy="33" r="34" /><path className="shine" d="M27 24q5-10 14-14" /><rect className="suit" x="31" y="61" width="38" height="8" rx="4" /></>
+        : outfit !== "scarf" && <Bow />}
+      {outfit && !inSpace && outfits[outfit]}
     </svg>
   );
 }
@@ -54,11 +77,11 @@ export function MochiAsleep() {
   );
 }
 
-/** Looks over the top of the login card. */
-export function MochiPeeking() {
+/** Looks over the top edge of a card. */
+export function MochiPeeking({ eyes = "open" }: { eyes?: Eyes }) {
   return (
     <svg className="mochi mochi-peeking" viewBox="14 0 72 62" aria-hidden>
-      <Head eyes="open" />
+      <Head eyes={eyes} />
       <ellipse className="fur" cx="30" cy="59" rx="8" ry="5.5" /><ellipse className="fur" cx="70" cy="59" rx="8" ry="5.5" />
     </svg>
   );
@@ -75,8 +98,8 @@ const Umbrella = () => (
 
 const THANKS = ["Purrrr…", "Mochi gives you a slow blink", "Mochi would like a treat", "Mochi headbutts your hand", "Mrrp!"];
 
-/** Sits in the tulips by day and naps there at night. Likes being petted at any hour. */
-export function Mochi({ night, umbrella }: { night: boolean; umbrella?: boolean }) {
+/** Mochi likes being petted, wherever she is and whatever she's wearing. */
+function Pet({ className = "", children }: { className?: string; children: (happy: boolean) => ReactNode }) {
   const [happy, setHappy] = useState(false);
   const pets = useRef(0);
   useEffect(() => {
@@ -86,15 +109,31 @@ export function Mochi({ night, umbrella }: { night: boolean; umbrella?: boolean 
   }, [happy]);
   return (
     <button
-      className={`pet${happy ? " happy" : ""}`} aria-label="Pet Mochi" title="Pet Mochi"
+      type="button" className={`pet ${className}${happy ? " happy" : ""}`} aria-label="Pet Mochi" title="Pet Mochi"
       onClick={(e) => {
         hearts(e.currentTarget);
         say(THANKS[pets.current++ % THANKS.length]);
         setHappy(true);
       }}
     >
-      {umbrella && <Umbrella />}
-      {night && !happy ? <MochiAsleep /> : <span className="mochi"><Sitting eyes={happy ? "happy" : "open"} /></span>}
+      {children(happy)}
     </button>
   );
 }
+
+/** Sits in the tulips by day and naps there at night. Likes being petted at any hour. */
+export function Mochi(props: { night?: boolean; umbrella?: boolean; outfit?: Outfit; className?: string }) {
+  return (
+    <Pet className={props.className}>
+      {(happy) => (
+        <>
+          {props.umbrella && <Umbrella />}
+          {props.night && !happy ? <MochiAsleep /> : <span className="mochi"><Sitting eyes={happy ? "happy" : "open"} outfit={props.outfit} /></span>}
+        </>
+      )}
+    </Pet>
+  );
+}
+
+/** Keeps an eye on things from behind a card. */
+export const MochiOverEdge = () => <Pet className="over-edge">{(happy) => <MochiPeeking eyes={happy ? "happy" : "open"} />}</Pet>;

@@ -6,6 +6,7 @@ import {
   type Groceries, type GroceryItem, type Meal, type PlannedMeal, type Slot, type Store, useGet, useSave,
 } from "./api";
 import { addDays, dayRange, format, longDay, toDate } from "./dates";
+import { Mochi } from "./Mochi";
 import { say } from "./toast";
 import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form, Stepper } from "./ui";
 
@@ -48,6 +49,7 @@ export function MealsPage({ today }: { today: string }) {
             <button key={v.id} aria-pressed={view === v.id} onClick={() => show(v.id)}>{v.name}</button>
           ))}
         </div>
+        <Mochi className="push head-cat" outfit="chef" />
       </header>
       {view === "week" && <Week today={today} onShowList={() => show("groceries")} />}
       {view === "groceries" && <GroceryList />}
