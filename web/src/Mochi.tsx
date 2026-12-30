@@ -1,6 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { capture, countPet } from "./flags";
 import { hearts } from "./hearts";
+import { HolidayHat, holidayWrap } from "./Holiday";
+import { useHoliday } from "./theme";
 import { say } from "./toast";
 
 type Eyes = "open" | "happy" | "asleep";
@@ -30,6 +32,9 @@ function Head({ eyes }: { eyes: Eyes }) {
 const Bow = () => <path className="ribbon" d="M50 61c-4-5-12-7-13-3s3 9 13 5c10 4 14-1 13-5s-9-2-13 3Z" />;
 
 export type Outfit = "helmet" | "shades" | "glasses" | "scarf" | "chef" | "spa" | "cross" | "hoodie" | "rider";
+
+/** These come with something on her head already, or are best left alone. */
+const NO_HAT: (Outfit | undefined)[] = ["helmet", "chef", "spa", "hoodie", "rider", "cross"];
 
 /** Drawn over Mochi once the rest of her is there. */
 const outfits: Record<Outfit, ReactNode> = {
@@ -72,6 +77,8 @@ export function Sitting({ eyes, outfit }: { eyes: Eyes; outfit?: Outfit }) {
   const inSpace = outfit === "helmet";
   const hooded = outfit === "hoodie";
   const riding = outfit === "rider";
+  const holiday = useHoliday();
+  const wrap = holiday && !outfit && holidayWrap(holiday);
   return (
     <svg viewBox="0 0 112 112" aria-hidden>
       <g className="mochi-tail">
@@ -86,7 +93,8 @@ export function Sitting({ eyes, outfit }: { eyes: Eyes; outfit?: Outfit }) {
       <Head eyes={eyes} />
       {inSpace
         ? <><circle className="visor" cx="50" cy="33" r="34" /><path className="shine" d="M27 24q5-10 14-14" /><rect className="suit" x="31" y="61" width="38" height="8" rx="4" /></>
-        : outfit !== "scarf" && !hooded && !riding && <Bow />}
+        : outfit !== "scarf" && !hooded && !riding && !wrap && <Bow />}
+      {wrap}
       {hooded && outfits.shades}
       {riding && (
         <g className="goggles">
@@ -95,17 +103,19 @@ export function Sitting({ eyes, outfit }: { eyes: Eyes; outfit?: Outfit }) {
         </g>
       )}
       {outfit && !inSpace && !hooded && !riding && outfits[outfit]}
+      {holiday && !NO_HAT.includes(outfit) && <HolidayHat holiday={holiday} />}
     </svg>
   );
 }
 
 /** Curled up with the tail around the front. */
 export function MochiAsleep() {
+  const holiday = useHoliday();
   return (
     <svg className="mochi mochi-asleep" viewBox="0 0 136 84" aria-hidden>
       <path className="fur mochi-breath" d="M34 80C28 44 60 26 88 30c30 4 44 26 38 50Z" />
       <path className="tail-edge" d="M122 72C108 82 84 80 62 77" /><path className="tail-fur" d="M122 72C108 82 84 80 62 77" />
-      <g transform="translate(-10 20)"><Head eyes="asleep" /></g>
+      <g transform="translate(-10 20)"><Head eyes="asleep" />{holiday && <HolidayHat holiday={holiday} />}</g>
       <text className="zzz" x="66" y="22">z</text><text className="zzz" x="76" y="12">z</text>
     </svg>
   );
@@ -113,9 +123,11 @@ export function MochiAsleep() {
 
 /** Looks over the top edge of a card. */
 export function MochiPeeking({ eyes = "open" }: { eyes?: Eyes }) {
+  const holiday = useHoliday();
   return (
     <svg className="mochi mochi-peeking" viewBox="14 0 72 62" aria-hidden>
       <Head eyes={eyes} />
+      {holiday && <HolidayHat holiday={holiday} />}
       <ellipse className="fur" cx="30" cy="59" rx="8" ry="5.5" /><ellipse className="fur" cx="70" cy="59" rx="8" ry="5.5" />
     </svg>
   );

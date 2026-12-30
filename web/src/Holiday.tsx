@@ -122,3 +122,66 @@ export function HolidayScene({ holiday }: { holiday: Holiday }) {
     return <>{[[98, 82], [132, 96], [170, 76], [222, 86], [268, 74], [316, 92], [352, 78], [384, 96]].map(([x, y], i) => <path key={x} className={`drifting tone-${(i % 3) + 1}`} style={{ animationDelay: `${i * 0.5}s` }} transform={`translate(${x} ${y}) rotate(${i * 47})`} d="M0-7C5-4 5 2 0 6-5 2-5-4 0-7ZM-.4 5h.8v5h-.8Z" />)}</>;
   return null;
 }
+
+/* ---------- What Mochi wears ---------- */
+
+const Blossom = ({ x, y, tone, size = 1 }: { x: number; y: number; tone: number; size?: number }) => (
+  <g transform={`translate(${x} ${y}) scale(${size})`}>
+    {[0, 72, 144, 216, 288].map((turn) => <ellipse key={turn} className={`blossom tone-${tone}`} transform={`rotate(${turn})`} cy="-3.6" rx="2.6" ry="3.4" />)}
+    <circle className="middle" r="2" />
+  </g>
+);
+
+const hats: Record<Holiday, ReactNode> = {
+  newyear: (
+    <g transform="translate(50 20) scale(.84) translate(-50 -20)">
+      <path className="tone-1" d="M35 20 50-20 65 20q-15-6-30 0Z" /><path className="tone-3" d="M39.5 8 42.5 0q8 3 14 8l1.5 5q-9-5-18.5-5ZM46-9.5 48-15l6 6 2 5q-5-4-10-5.5Z" />
+      <path className="tone-3" d="M50-31l2.3 6 6.2 1.7-6.2 1.8L50-15l-2.3-6.5-6.2-1.8 6.2-1.7Z" />
+    </g>
+  ),
+  valentine: (
+    <>
+      <path className="band" d="M28 23Q50 3 72 23M40 13Q36 5 37-2M60 13Q64 5 63-2" />
+      <path className="tone-1" transform="translate(36 -8) rotate(-12) scale(2.3)" d={HEART} /><path className="tone-1" transform="translate(64 -8) rotate(12) scale(2.3)" d={HEART} />
+    </>
+  ),
+  holyweek: (
+    <>
+      <path className="palm" d="M70 18C78 14 84 6 85-3 77 0 71 7 69 15ZM71 19c9 0 17-4 21-11-9-2-17 2-22 8Z" />
+      <Blossom x={69} y={18} tone={1} size={1.3} /><Blossom x={60} y={14} tone={2} />
+    </>
+  ),
+  easter: (
+    <>
+      <path className="vine" d="M27 24Q50 5 73 24" /><path className="leafy" d="M33 19l-4-6 7 3ZM45 13l-1-7 5 5ZM56 13l4-6 1 7ZM67 19l6-5-2 7Z" />
+      <Blossom x={29} y={22} tone={2} /><Blossom x={39} y={16} tone={3} size={1.1} /><Blossom x={50} y={13} tone={4} size={1.4} /><Blossom x={61} y={16} tone={3} size={1.1} /><Blossom x={71} y={22} tone={2} />
+    </>
+  ),
+  july4: (
+    <>
+      <path className="white" d="M36 15 33-18h34L64 15Z" /><path className="red" d="M36 15 33-18h5.7L41 15ZM45.5 15 44.5-18h5.5V15ZM54.5 15 55.5-18h5.8L59 15Z" />
+      <path className="navy" d="M35 3h30l-1 11H36Z" /><path className="white" d="M50 3.8l1.3 3.2h3.4L52 9.2l1 3.4-3-2-3 2 1-3.4-2.7-2.2h3.4Z" /><ellipse className="navy" cx="50" cy="16.5" rx="25" ry="4.5" />
+    </>
+  ),
+  thanksgiving: (
+    <>
+      <path className="felt" d="M37 15 41-14h18l4 29Z" /><path className="ribbon-band" d="M38.4 5h23.2l1.2 9H37.2Z" /><path className="buckle" d="M45.5 5.5h9v8h-9Z" /><ellipse className="felt" cx="50" cy="16.5" rx="25" ry="4.5" />
+    </>
+  ),
+  christmas: (
+    <>
+      <path className="knit" d="M31 19C30-7 70-7 69 19Z" /><path className="stitch" d="M40 13q0-14 5-19M50 12V-7M60 13q0-14-5-19" />
+      <rect className="cuff" x="28" y="12" width="44" height="9" rx="4.5" /><circle className="cuff" cx="50" cy="-8" r="6.5" />
+    </>
+  ),
+};
+/** Sits on her head, wherever her head is. */
+export const HolidayHat = ({ holiday }: { holiday: Holiday }) => <g className="holiday-hat">{hats[holiday]}</g>;
+
+/** Around her neck, in place of the bow. */
+export const holidayWrap = (holiday: Holiday): ReactNode => holiday === "christmas" ? (
+  <g className="holiday-hat">
+    <path className="green-knit" d="M57 62l12 3-2 24-10-2Z" /><path className="stripes" d="M58 72l10 2M57.5 80l10 2" />
+    <path className="green-knit" d="M27 53c12 9 34 9 46 0 3 5 2 9-2 11-12 6-30 6-42 0-4-2-5-6-2-11Z" /><path className="stripes" d="M38 58l-1.5 9M50 60v9M62 58l1.5 9" />
+  </g>
+) : null;
