@@ -104,7 +104,7 @@ const Umbrella = () => (
   </svg>
 );
 
-const THANKS = ["Purrrr…", "Mochi gives you a slow blink", "Mochi would like a treat", "Mochi headbutts your hand", "Mrrp!"];
+const THANKS = ["Purrrr…", "Mochi gives you a slow blink", "My pleasure", "Mochi would like a treat", "Mochi headbutts your hand", "Mrrp!"];
 
 /** Mochi likes being petted, wherever she is and whatever she's wearing. */
 function Pet({ className = "", children }: { className?: string; children: (happy: boolean) => ReactNode }) {

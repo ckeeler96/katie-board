@@ -8,6 +8,7 @@ import {
 import { addDays, dayRange, format, longDay, toDate } from "./dates";
 import { Mochi } from "./Mochi";
 import { say } from "./toast";
+import { ChickenNote, CLOSED, isChicken, isClosed, isTea, pourTea, Sandwich } from "./Treats";
 import { Check, Choice, DeleteButton, Dialog, ErrorText, Field, Form, Stepper } from "./ui";
 
 export const slots: { id: Slot; name: string }[] = [
@@ -89,7 +90,7 @@ function Week({ today, onShowList }: { today: string; onShowList: () => void }) 
     move.mutate(
       { method: "PUT", path: `/meal-plan/${m.id}`, body: { ...to, eating_out, people, guests, ...(meal_id ? { meal_id } : { title }) } },
       {
-        onSuccess: () => say(`${title} moved to ${format(to.day, { weekday: "long" })} ${to.slot}`),
+        onSuccess: () => say(isClosed(title, to.day, eating_out) ? CLOSED : `${title} moved to ${format(to.day, { weekday: "long" })} ${to.slot}`),
         onSettled: () => setMoved({}), // only runs for the newest move
       },
     );
@@ -168,7 +169,7 @@ function PlannedCard({ meal, onTap }: { meal: PlannedMeal; onTap: () => void }) 
       ref={setNodeRef} className={`planned-meal${meal.eating_out ? " out" : ""}${isDragging ? " dragging" : ""}`}
       style={{ transform: CSS.Translate.toString(transform) }} onClick={onTap} {...listeners}
     >
-      {meal.title}{mealDetail(meal) && <small>{mealDetail(meal)}</small>}
+      {isChicken(meal.title) && <Sandwich />}{meal.title}{mealDetail(meal) && <small>{mealDetail(meal)}</small>}
     </button>
   );
 }
@@ -224,6 +225,7 @@ function PlanForm({ target, onClose }: { target: Target; onClose: () => void }) 
         <Field label={kind === "out" ? "Restaurant or place" : "What are you having?"}>
           <input required autoFocus maxLength={200} autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
+        <ChickenNote title={title} day={day} out={kind === "out"} />
         {kind === "home" && (
           <>
             {suggestions.length > 0 && (
@@ -375,7 +377,7 @@ function GroceryList() {
 }
 
 function ItemRow({ item, onEdit }: { item: GroceryItem; onEdit: (item: GroceryItem) => void }) {
-  const save = useSave();
+  const save = useSave<GroceryItem>((saved) => { if (saved.checked_at && isTea(saved.name)) pourTea(); });
   const checked = save.isPending ? !item.checked_at : !!item.checked_at;
   return (
     <li className="grocery">

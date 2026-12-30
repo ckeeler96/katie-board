@@ -19,6 +19,7 @@ import { Reminders } from "./Reminders";
 import { SettingsPage } from "./SettingsPage";
 import { pages } from "./tabs";
 import { hush } from "./toast";
+import { Treats } from "./Treats";
 import { Dialog, ErrorText, Field, Form, Notice } from "./ui";
 import { WeatherPage } from "./Weather";
 import { Welcome } from "./Welcome";
@@ -134,6 +135,7 @@ export function App() {
       </main>
       <Reminders />
       <Notice />
+      <Treats />
     </div>
   );
 }

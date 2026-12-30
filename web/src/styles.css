@@ -459,6 +459,17 @@ nav a.focus-pill { justify-content: center; gap: 8px; margin: -4px 0 10px; paddi
 .planned-meal small { display: block; font-weight: 400; }
 .planned-meal.out { background: var(--warm); }
 .planned-meal:hover { filter: brightness(.96); } .planned-meal.dragging { position: relative; z-index: 3; box-shadow: 0 8px 22px #0004; cursor: grabbing; filter: none; }
+/* Chick-fil-A and sweet tea */
+.sandwich { width: 24px; height: 20px; margin-right: 6px; vertical-align: -4px; } .sandwich .bun { fill: #e0a04e; } .sandwich .chicken { fill: #a85a1c; } .sandwich .pickle { fill: #7d9b3c; } .sandwich .seed { stroke: #fff3d6; stroke-width: 1.3; stroke-linecap: round; }
+.chicken-note { display: flex; flex-wrap: wrap; align-items: end; gap: 0 4px; padding: 10px 14px; border-radius: 16px; background: var(--tint); } .chicken-note .pet { width: 92px; margin: 0; } .chicken-note p { flex: 1 1 170px; align-self: center; margin-left: 10px; }
+.cat-sign { width: 150px; height: 112px; } .cat-sign .board { fill: #fffdf6; stroke: #7a6a58; stroke-width: 2; } .cat-sign .post { fill: #a07a50; } .cat-sign text { fill: #1d1a1a; font: 700 27px "Marker Felt", "Chalkboard SE", "Comic Sans MS", cursive; } .cat-sign .small-paint { font-size: 12.5px; }
+.tea-pour { position: fixed; z-index: 5; inset: auto 0 0; height: 250px; overflow: hidden; pointer-events: none; }
+.tea-river { position: absolute; bottom: 0; left: 0; width: 100%; height: 46px; fill: #a5521b; transform-origin: 0 100%; }
+.tea-stream { position: absolute; left: 126px; bottom: 30px; width: 12px; height: 130px; border-radius: 8px; background: #a5521b; transform-origin: 50% 0; }
+.tea-jug { position: absolute; left: 28px; bottom: 86px; width: 100px; height: 140px; transform: rotate(82deg); overflow: visible; }
+.tea-jug .tea, .tea-glass .tea { fill: #a5521b; stroke: #6d330d; stroke-width: 2; } .tea-jug .cap { fill: none; } .tea-jug .grip { fill: #6d330d66; } .tea-jug .label { fill: #fff6df; stroke: #6d330d; stroke-width: 2; } .tea-jug text { fill: #9b1737; font: 400 17px var(--heading); }
+.tea-glass { position: fixed; z-index: 5; right: 36px; bottom: 96px; width: 132px; height: 180px; pointer-events: none; overflow: visible; filter: drop-shadow(0 8px 18px #0004); }
+.tea-glass .ice { fill: #ffffff59; stroke: #ffffffa6; stroke-linejoin: round; } .tea-glass .glass-edge { fill: #ffffff26; stroke: #dbe9ee; stroke-width: 3; stroke-linejoin: round; } .tea-glass .straw { fill: var(--petal-2); } .tea-glass .rind { fill: #f2c42e; } .tea-glass .lemon { fill: #fff0a3; } .tea-glass .wedges { stroke: #f2c42e; stroke-width: 1.6; }
 .today-meal { display: grid; grid-template-columns: 84px 1fr; align-items: baseline; padding: 9px 0; }
 .today-meal > span { font-weight: 550; overflow-wrap: anywhere; } .today-meal span small { display: block; font-weight: 400; }
 .grocery-page { max-width: 760px; } .grocery-page .grocery label { min-height: 54px; font-size: 1.1rem; } .grocery-page .grocery .check { width: 32px; height: 32px; } .grocery-page .store-group h3 { font-size: 1rem; }
@@ -643,6 +654,11 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
   .concorde { animation: glide 4.5s cubic-bezier(.2, .7, .3, 1); }
   @keyframes glide { from { transform: translate(-620px, 60px) rotate(-7deg); opacity: 0; } 15% { opacity: 1; } }
   .liftoff { animation: liftoff 2.8s cubic-bezier(.5, 0, .7, .6) forwards; } .liftoff .flame { opacity: 1; animation: flicker .12s alternate infinite; }
+  .tea-pour { animation: tea-away 4.5s ease-in forwards; } @keyframes tea-away { 0%, 84% { transform: none; } 100% { transform: translateY(100%); } }
+  .tea-jug { animation: tea-tip .8s ease-in-out both; } @keyframes tea-tip { from { transform: translateX(-160px) rotate(0); } }
+  .tea-stream { animation: tea-fall .3s .75s ease-in both; } @keyframes tea-fall { from { transform: scaleY(0); } }
+  .tea-river { animation: tea-spread 2.4s 1s cubic-bezier(.3, .6, .5, 1) both; } @keyframes tea-spread { from { transform: scale(0, .3); } }
+  .tea-glass { animation: tea-slide 4.5s ease-in-out both; } @keyframes tea-slide { 0%, 100% { transform: translateX(260px) rotate(8deg); } 14% { transform: translateX(-10px) rotate(-3deg); } 20%, 88% { transform: none; } }
   @keyframes liftoff { to { transform: translateY(calc(-100vh - 650px)); } }
   .pad.flying .top-stage { animation: top-flight 5.4s; }
   .pad.flying .booster { animation: booster-flight 4.4s; }

@@ -6,6 +6,7 @@ import { FocusCard } from "./Focus";
 import { Mochi } from "./Mochi";
 import { OuraCard } from "./Oura";
 import { useTabs } from "./tabs";
+import { earnTea } from "./Treats";
 import { useLiftoff } from "./Rocket";
 import { Check, Choice, DeleteButton, Dialog, DuePicker, ErrorText, Field, Form, RemindPicker, Ring, Stepper } from "./ui";
 
@@ -43,7 +44,7 @@ export function DailyPage({ today }: { today: string }) {
           <div className="stack">
             <FocusCard day={day} isToday={day === today} />
             {on("oura") && <OuraCard day={day} isToday={day === today} />}
-            <Measures data={data.data} />
+            <Measures data={data.data} isToday={day === today} />
             <Note key={day} day={day} saved={data.data.note} />
           </div>
         )}
@@ -254,11 +255,15 @@ function HabitForm({ habit, kind, onClose }: { habit?: Habit; kind: Habit["kind"
 
 /* ---------- Water, mood and energy ---------- */
 
-function Measures({ data }: { data: Day }) {
+function Measures({ data, isToday }: { data: Day; isToday: boolean }) {
   const save = useSave();
   const [goal, setGoal] = useState(false);
-  const set = (body: Partial<Pick<Day, "water" | "mood" | "energy">>) =>
+  const set = (body: Partial<Pick<Day, "mood" | "energy">>) =>
     save.mutate({ method: "PATCH", path: `/daily/${data.day}`, body });
+  const drink = (water: number) => {
+    const reached = isToday && data.water < data.water_goal && water >= data.water_goal;
+    save.mutate({ method: "PATCH", path: `/daily/${data.day}`, body: { water } }, { onSuccess: () => { if (reached) earnTea(data.day); } });
+  };
   const glasses = Math.max(data.water_goal, data.water);
   const hasRecent = data.recent.some((r) => r.water || r.mood || r.energy);
   return (
@@ -271,12 +276,12 @@ function Measures({ data }: { data: Day }) {
       <div className="water">
         {Array.from({ length: glasses }, (_, i) => i + 1).map((n) => (
           <button key={n} aria-label={`${n} ${n === 1 ? "glass" : "glasses"}`} aria-pressed={n <= data.water} disabled={save.isPending}
-            onClick={() => set({ water: n === data.water ? n - 1 : n })}>
+            onClick={() => drink(n === data.water ? n - 1 : n)}>
             <Droplet size={26} aria-hidden />
           </button>
         ))}
         {data.water >= data.water_goal && data.water < 50 && (
-          <button aria-label="One more glass" disabled={save.isPending} onClick={() => set({ water: data.water + 1 })}><Plus size={20} /></button>
+          <button aria-label="One more glass" disabled={save.isPending} onClick={() => drink(data.water + 1)}><Plus size={20} /></button>
         )}
       </div>
       <h2>Mood</h2>

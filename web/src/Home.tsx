@@ -11,6 +11,7 @@ import { Mochi } from "./Mochi";
 import { OuraLine } from "./Oura";
 import { Concorde, LaunchCard, LaunchPad, useLiftoff } from "./Rocket";
 import { useTabs } from "./tabs";
+import { isChicken, Sandwich } from "./Treats";
 import { ErrorText, Few } from "./ui";
 import { useFalling, WeatherCard, WeatherGlance } from "./Weather";
 
@@ -191,7 +192,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
               {slots.flatMap((s) => (meals.data ?? []).filter((m) => m.slot === s.id).map((m) => (
                 <li key={m.id} className="today-meal">
                   <small>{s.name}</small>
-                  <span>{m.title}{mealDetail(m) && <small>{mealDetail(m)}</small>}</span>
+                  <span>{isChicken(m.title) && <Sandwich />}{m.title}{mealDetail(m) && <small>{mealDetail(m)}</small>}</span>
                 </li>
               )))}
             </ul>
