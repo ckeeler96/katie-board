@@ -73,13 +73,17 @@ export function pourTea() {
   say("The good stuff is home.");
 }
 
-const DAY_KEY = "tea-day";
+function firstToday(key: string, day: string) {
+  try {
+    if (localStorage.getItem(key) === day) return false;
+    localStorage.setItem(key, day);
+  } catch { /* private browsing: it may show again */ }
+  return true;
+}
+
 /** For reaching the water goal: once a day at most, even if a glass is taken back and added again. */
 export function earnTea(day: string) {
-  try {
-    if (localStorage.getItem(DAY_KEY) === day) return;
-    localStorage.setItem(DAY_KEY, day);
-  } catch { /* private browsing: it may show again */ }
+  if (!firstToday("tea-day", day)) return;
   set("glass");
   capture("glass");
   say("Goal met. You've earned a Milo's.");
@@ -90,6 +94,8 @@ export function flyover() {
   if (still()) return say("Dragons overhead. The little one is trying very hard to keep up.");
   set("dragons");
 }
+/** The first time Books is opened each day. */
+export const dailyFlyover = (day: string) => { if (firstToday("dragon-day", day)) flyover(); };
 
 export function Treats() {
   const treat = useSyncExternalStore(subscribe, () => current);

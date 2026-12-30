@@ -1,11 +1,11 @@
 import { BookHeart, Pencil, Plus, Search, Star, WifiOff } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Book, type Books, type BookStatus, type FoundBook, useGet, useSave } from "./api";
 import { format, toDate } from "./dates";
 import { isDragonBook, LittleDragon } from "./Dragons";
 import { Mochi } from "./Mochi";
 import { LaunchPad, useLiftoff } from "./Rocket";
-import { flyover } from "./Treats";
+import { dailyFlyover, flyover } from "./Treats";
 import { Choice, DeleteButton, Dialog, ErrorText, Field, Form, Ring, Stepper } from "./ui";
 
 /** While covers are on their way, or waiting for the internet, keep asking how it's going. */
@@ -50,12 +50,12 @@ export function BooksPage({ today }: { today: string }) {
   const [year, setYear] = useState(thisYear);
   const [open, setOpen] = useState<Book | "new" | null>(null);
   const [setting, setSetting] = useState(false);
+  useEffect(() => dailyFlyover(today), [today]);
   const books = data?.books ?? [];
   const done = finishedIn(books, year);
   const goal = data?.goals[year];
   const liftoff = useLiftoff(String(year), Math.min(done.length, goal ?? 0), goal ?? 0);
   const reading = books.filter((b) => b.status === "reading");
-  const riding = reading.some(isDragonBook);
   const want = books.filter((b) => b.status === "want");
   return (
     <>
@@ -89,7 +89,7 @@ export function BooksPage({ today }: { today: string }) {
                 <button key={b.id} className={`spine tone-${(b.id % 5) + 1}`} title={b.title} onClick={() => setOpen(b)}
                   style={{ height: 118 + ((b.id * 37) % 5) * 9 }}><span>{b.title}</span></button>
               ))}
-              <Mochi outfit={riding ? "rider" : "glasses"} />{riding && <LittleDragon />}<LaunchPad />
+              <Mochi outfit="rider" /><LittleDragon /><LaunchPad />
             </div>
           </section>
           <div className="home-grid">

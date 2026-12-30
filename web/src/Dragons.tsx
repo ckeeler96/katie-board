@@ -38,7 +38,7 @@ export const Flyover = () => (
   </div>
 );
 
-/** Sits beside Mochi on the shelf while one of the books is being read. */
+/** Sits beside Mochi on the shelf. */
 export const LittleDragon = () => (
   <svg className="little-dragon golden" viewBox="0 0 84 96" aria-hidden>
     <path className="plume" d="M56 84c12 4 20-2 20-12 0-6-3-10-7-12 0 5-2 8-5 10 1-5 0-9-3-12-3 8-4 16-9 20Z" />
