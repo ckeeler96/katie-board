@@ -225,7 +225,7 @@ function Spinning(props: { pins: Point[]; status: (code: string) => Status | und
         zoom += (aim - zoom) * (still() ? 1 : 1 - Math.exp(-step / 120));
         dirty.current = true;
       }
-      const look = document.documentElement.dataset.theme ?? "";
+      const look = `${document.documentElement.dataset.theme} ${document.documentElement.dataset.mode}`;
       // Rough while it moves; once it has been still for a moment, one more picture with every detail.
       const changed = dirty.current || width !== element.clientWidth || look !== theme;
       if (changed) changedAt = now;

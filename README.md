@@ -74,6 +74,7 @@ esv.org only when clicked.
 
 - **Update:** `git pull && docker compose up -d --build`
 - **Stop:** `docker compose down`
+- **Change the look:** Settings → Look has the colors, the background, and light, dark or automatic. Each device remembers its own.
 - **Hide a tab:** Settings → Tabs. What's in it is kept, and it stops loading and updating until it's back on.
   Reminders already set still pop up.
 - **Change the password:** edit `.env`, then `docker compose up -d`. Every device is signed out.

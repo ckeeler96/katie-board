@@ -6,11 +6,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 import { ApiError } from "./api";
 import { App } from "./App";
-import { applyTheme } from "./theme";
+import { applyLook, macIsDark } from "./theme";
 import "./styles.css";
 
-applyTheme();
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme());
+applyLook();
+macIsDark.addEventListener("change", () => applyLook());
 const client = new QueryClient({
   defaultOptions: {
     queries: {

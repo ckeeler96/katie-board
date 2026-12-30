@@ -297,7 +297,7 @@ export function Globe({ map, live, onShow, only, onAll }: Props) {
       }
       // Nothing moved: save the battery.
       const state = [center.map((c) => c.toFixed(3)), zoom.toFixed(3), progress.toFixed(4), element.clientWidth, devicePixelRatio,
-        document.documentElement.dataset.theme].join();
+        document.documentElement.dataset.theme, document.documentElement.dataset.mode].join();
       // Rough while it moves; once it has been still for a moment, one more picture with every detail.
       const changed = state !== drawn;
       if (changed) drawnAt = now;

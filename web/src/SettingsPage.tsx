@@ -37,9 +37,9 @@ export function SettingsPage({ settings }: { settings: Settings }) {
           </Form>
         </section>
         <section className="card">
-          <h2>Color</h2>
+          <h2>Look</h2>
           <p className="muted">Each device remembers its own.</p>
-          <ThemePicker />
+          <ThemePicker all />
         </section>
         <section className="card">
           <h2>Tabs</h2>
