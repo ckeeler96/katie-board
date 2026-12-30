@@ -233,6 +233,9 @@ MIGRATIONS = [
         PRIMARY KEY (step_id, day)
     );
     """,
+    """
+    ALTER TABLE bible_plans ADD COLUMN picked TEXT;
+    """,
 ]
 
 

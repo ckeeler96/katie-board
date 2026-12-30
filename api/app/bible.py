@@ -1,4 +1,5 @@
 """Bible-in-a-year plans, single-book studies, progress and notes."""
+import json
 from datetime import date, timedelta
 from itertools import groupby
 from statistics import median
@@ -94,7 +95,13 @@ class BookPlan(Body):
 
 
 class BookOrder(Body):
-    books: list[Book] = Field(min_length=1, max_length=66, description="Every unfinished book, in the new order")
+    books: list[Book] = Field(max_length=66, description="The books she picked, in order. The rest follow in Bible order")
+
+    @model_validator(mode="after")
+    def no_repeats(self):
+        if len(set(self.books)) != len(self.books):
+            raise ValueError("Each book can be listed once")
+        return self
 
 
 class PlanChange(Body):
@@ -153,6 +160,26 @@ def _daily(scheduled: list[dict]) -> dict | None:
     return {"typical": _minutes(median(days.values())), "low": _minutes(min(days.values())), "high": _minutes(max(days.values()))}
 
 
+def _started(readings: list[dict]) -> str | None:
+    """The book she is part-way through, if that is what comes next."""
+    book = next((r["book"] for r in readings if not r["read_on"]), None)
+    return book if any(r["read_on"] and r["book"] == book for r in readings) else None
+
+
+def _picked(plan, readings: list[dict]) -> list[str]:
+    """The unfinished books she put in an order herself. A book she is part-way through is always among them."""
+    left = list(dict.fromkeys(r["book"] for r in readings if not r["read_on"]))
+    if plan["picked"] is not None:
+        picked = [b for b in json.loads(plan["picked"]) if b in left]
+    else:  # arranged before picks were kept: everything ahead of the part that is simply in Bible order
+        places, n = [list(BOOKS).index(b) for b in left], len(left)
+        while n > 1 and places[n - 2] < places[n - 1]:
+            n -= 1
+        picked = left[:n - 1] if n > 1 else []
+    started = _started(readings)
+    return picked if started is None or started in picked else [started, *picked]
+
+
 def _summary(conn, plan) -> dict:
     now = today(conn)
     readings = _readings(conn, plan["id"])
@@ -164,6 +191,8 @@ def _summary(conn, plan) -> dict:
     return {
         **{k: v for k, v in dict(plan).items() if k != "balanced"},
         "archived": bool(plan["archived"]),
+        "picked": _picked(plan, readings),
+        "started": _started(readings),
         "chapters_total": len(readings),
         "chapters_read": len(readings) - len(unread),
         "percent": round(100 * (len(readings) - len(unread)) / len(readings), 1),
@@ -217,7 +246,8 @@ def _year(body: YearPlan) -> tuple[dict, list[dict]]:
     end = _year_end(body.start_date)
     books = [*body.first_books, *(b for b in BOOKS if b not in body.first_books)]
     scheduled = _schedule(_refs(books), (end - body.start_date).days + 1, body.reading_order == "mixed")
-    plan = body.model_dump(mode="json", exclude={"first_books"}) | {"kind": "year", "end_date": end.isoformat()}
+    plan = body.model_dump(mode="json", exclude={"first_books"}) | {
+        "kind": "year", "end_date": end.isoformat(), "picked": json.dumps(body.first_books)}
     return plan, [ref | {"day": (body.start_date + timedelta(days=d)).isoformat()} for d, ref in scheduled]
 
 
@@ -226,7 +256,7 @@ def _study(body: BookPlan) -> tuple[dict, list[dict]]:
     refs, pace = _refs(body.books), body.chapters_per_day
     days = [(body.start_date + timedelta(days=i // pace)).isoformat() if pace else None for i in range(len(refs))]
     plan = {"name": body.name or ", ".join(body.books)[:200], "kind": "book",
-            "start_date": body.start_date.isoformat(), "end_date": days[-1]}
+            "start_date": body.start_date.isoformat(), "end_date": days[-1], "picked": json.dumps(body.books)}
     return plan, [ref | {"day": day} for day, ref in zip(days, refs)]
 
 
@@ -359,15 +389,21 @@ def reorder_books(plan_id: int, body: BookOrder):
         if plan["reading_order"] == "mixed":
             raise HTTPException(422, "This plan reads both Testaments side by side, so its books can't be reordered")
         unread = _unread(conn, plan_id)
-        if sorted(body.books) != sorted({r["book"] for r in unread}):
-            raise HTTPException(409, "The plan has changed since this list was loaded. Refresh and try again")
-        ordered = sorted(unread, key=lambda r: (body.books.index(r["book"]), r["chapter"]))
+        readings = _readings(conn, plan_id)
+        if not set(body.books) <= {r["book"] for r in readings}:
+            raise HTTPException(422, "Some of those books are not in this plan")
+        if not unread:
+            raise HTTPException(422, "This plan is already finished")
+        plan = dict(plan) | {"picked": json.dumps(body.books)}
+        books = _picked(plan, readings)
+        books += [b for b in BOOKS if b not in books]
+        ordered = sorted(unread, key=lambda r: (books.index(r["book"]), r["chapter"]))
         if _set_pace(conn, plan):
             _arrange(conn, unread, list(zip([r["day"] for r in unread], ordered)))
         else:
             _even_out(conn, plan, ordered)
-        if plan["kind"] == "year":
-            db.update(conn, "bible_plans", plan_id, {"reading_order": "custom"})
+        db.update(conn, "bible_plans", plan_id, {
+            "picked": plan["picked"], "reading_order": "custom" if plan["kind"] == "year" else None})
         return _summary(conn, get_or_404(conn, "bible_plans", plan_id))
 
 

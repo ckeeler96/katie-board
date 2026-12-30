@@ -37,6 +37,8 @@ export type Plan = {
   name: string;
   kind: "year" | "book";
   reading_order: "canonical" | "mixed" | "custom" | null;
+  picked: string[]; // the unfinished books she put in order herself
+  started: string | null; // the book she is part-way through, when it comes next
   start_date: string;
   end_date: string | null;
   archived: boolean;

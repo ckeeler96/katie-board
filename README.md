@@ -104,7 +104,7 @@ docker compose up -d
 - **Calendar** – month and week views; one-time, all-day and repeating events; drag an event to move it, or
   change or cancel a single date of a series. Bible readings and SpaceX launches can be hidden.
   `GET /api/calendar` also includes trips, flights, drives and Bible readings.
-- **Bible** – one-year plans (choose which book comes next as you go, Genesis to Revelation, or Old and
+- **Bible** – one-year plans (tap books in the order to read them and change it any time, Genesis to Revelation, or Old and
   New Testament together) and studies of individual books, paced or not. Progress, streaks, catch-up
   rescheduling and notes. Days are made equal by reading time, not by chapter count, since chapters run
   from two verses to 176: a year is about 10 minutes a day, never far from it. Lengths are word counts from

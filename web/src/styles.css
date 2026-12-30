@@ -287,6 +287,15 @@ summary { cursor: pointer; font-weight: 600; }
 .bubble[aria-pressed="true"], .bubble[aria-current] { background: var(--accent); color: var(--on-accent); }
 .bubble.dragging { position: relative; z-index: 2; box-shadow: 0 8px 22px #0004; cursor: grabbing; }
 .read-today { white-space: normal; }
+.reading-order { list-style: none; margin: 0; padding: 0; }
+.reading-order li { display: flex; align-items: center; gap: 2px; min-height: 52px; } .reading-order li + li { border-top: 1px solid var(--line); }
+.reading-order li > span { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; } .reading-order small { display: block; font-weight: 400; }
+.reading-order select { width: 62px; min-height: 40px; margin-right: 8px; font-weight: 700; } .reading-order :disabled { opacity: .3; }
+.book-picker { display: grid; gap: 14px; } .book-picker + .form-actions { position: sticky; bottom: 0; margin-top: 12px; padding: 10px 0; background: var(--card); } .book-picker h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.book-picker div > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
+.book-picker button { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 4px 6px 7px; border: 0; border-radius: 14px; background: var(--tint); font-size: .94rem; font-weight: 550; text-align: left; touch-action: manipulation; }
+.book-picker b { flex: none; display: grid; place-items: center; width: 27px; height: 27px; border: 2px solid var(--edge, currentColor); border-radius: 50%; font-size: .82rem; }
+.book-picker [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); } .book-picker [aria-pressed="true"] b { background: var(--on-accent); border-color: var(--on-accent); color: var(--accent); }
 .testament { display: grid; gap: 4px; } .testament + .testament { margin-top: 12px; } .testament header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .testament h3 { margin: 0; font-size: 1.12rem; }
 .book-list { columns: 3 240px; column-gap: 28px; }
 .book-list details { break-inside: avoid; padding: 8px 0; border-bottom: 1px solid var(--line); }

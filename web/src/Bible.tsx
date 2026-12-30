@@ -1,8 +1,5 @@
-import { closestCenter, DndContext, type DragEndEvent, MouseSensor, TouchSensor, useSensor, useSensors } from "@dnd-kit/core";
-import { arrayMove, rectSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { BookOpen, ExternalLink, Flame, Pencil, Plus, Settings2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { BookOpen, ChevronDown, ChevronUp, ExternalLink, Flame, ListOrdered, Pencil, Plus, Settings2, X } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
 import { type BibleBook, type Minutes, type Note, type Plan, type PlanDetail, type PlanPreview, type Reading, useGet, usePreview, useSave } from "./api";
 import { addDays, format, shortDay } from "./dates";
 import { Mochi } from "./Mochi";
@@ -214,7 +211,7 @@ function PlanView({ planId, today, children }: { planId: number; today: string; 
           </section>
           {children}
         </div>
-        {!plan.finished && <WhatsNext plan={plan} />}
+        {!plan.finished && <ReadingOrder key={plan.id} plan={plan} />}
       </div>
       <Chapters plan={plan} />
       {editing && <EditPlan plan={plan} today={today} onClose={() => setEditing(false)} />}
@@ -222,25 +219,22 @@ function PlanView({ planId, today, children }: { planId: number; today: string; 
   );
 }
 
-/* ---------- Choosing which book comes next ---------- */
+/* ---------- The order the books are read in ---------- */
 
-function WhatsNext({ plan }: { plan: PlanDetail }) {
-  const unread = plan.readings.filter((r) => !r.read_on);
-  const saved = [...new Set(unread.map((r) => r.book))];
-  // Bubbles stay movable while a move is being saved. The newest arrangement shows until the last save is done.
-  const [moved, setMoved] = useState<string[] | null>(null);
-  const order = moved ?? saved;
-  const save = useSave(undefined, `book-order-${plan.id}`);
-  // A short press-and-hold on touch screens keeps normal scrolling working.
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
-  );
+function ReadingOrder({ plan }: { plan: PlanDetail }) {
+  const [choosing, setChoosing] = useState(false);
+  // What she just chose shows at once. Saves go one at a time, always with the newest order, so quick taps never pile up.
+  const [chosen, setChosen] = useState<string[] | null>(null);
+  const waiting = useRef<string[] | null>(null);
+  const saving = useRef(false);
+  const save = useSave();
+  const picked = chosen ?? plan.picked;
+  const left = [...new Set(plan.readings.filter((r) => !r.read_on).map((r) => r.book))];
 
   if (plan.reading_order === "mixed")
     return (
       <section className="card">
-        <h2>What comes next</h2>
+        <h2>Your reading order</h2>
         <p className="muted">
           This plan reads the Old and New Testaments side by side, so the order is set. To pick your own order,
           start a plan with “I'll choose as I go”.
@@ -248,58 +242,103 @@ function WhatsNext({ plan }: { plan: PlanDetail }) {
       </section>
     );
 
-  const apply = (books: string[]) => {
-    if (books.join() === order.join()) return;
-    setMoved(books);
-    save.mutate(
-      { method: "PUT", path: `/bible/plans/${plan.id}/order`, body: { books } },
-      { onSettled: () => setMoved(null) }, // only runs for the newest move
-    );
+  const apply = async (books: string[]) => {
+    setChosen(books);
+    waiting.current = books;
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      while (waiting.current) {
+        const next: string[] = waiting.current;
+        waiting.current = null;
+        await save.mutateAsync({ method: "PUT", path: `/bible/plans/${plan.id}/order`, body: { books: next } });
+      }
+    } catch {
+      waiting.current = null; // the list goes back to what is saved, with the reason under it
+    }
+    saving.current = false;
+    setChosen(null);
   };
-  const started = plan.readings.some((r) => r.read_on && r.book === order[0]);
-  const makeNext = (book: string) => {
-    if (book === order[0]) return;
-    const rest = order.filter((b) => b !== book);
-    apply(started ? [rest[0], book, ...rest.slice(1)] : [book, ...rest]);
+  const place = (from: number, to: number) => {
+    const books = picked.filter((_, i) => i !== from);
+    books.splice(to, 0, picked[from]);
+    apply(books);
   };
-  const drop = ({ active, over }: DragEndEvent) => {
-    if (over && active.id !== over.id)
-      apply(arrayMove(order, order.indexOf(String(active.id)), order.indexOf(String(over.id))));
-  };
+  const rest = left.filter((b) => !picked.includes(b));
   return (
     <section className="card">
-      <h2>What comes next</h2>
-      <p className="muted">
-        {started ? `Tap a book to read it after ${order[0]}.` : "Tap a book to start with it."} Drag to arrange the rest.
-        {plan.kind === "year" && " Each day is worked out again to stay about the same length."}
-      </p>
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={drop}>
-        <SortableContext items={order} strategy={rectSortingStrategy}>
-          <div className="bubbles">
-            {order.map((book, i) => (
-              <BookBubble key={book} book={book} first={i === 0} onTap={() => makeNext(book)} />
-            ))}
-          </div>
-        </SortableContext>
-      </DndContext>
+      <header className="card-head">
+        <h2>Your reading order</h2>
+        <span className="muted" role="status">{chosen ? "Saving…" : save.isSuccess ? "Saved" : ""}</span>
+        <button className="button small" onClick={() => setChoosing(true)}><ListOrdered size={16} aria-hidden /> Choose books</button>
+      </header>
+      {picked.length > 0 && (
+        <ol className="reading-order">
+          {picked.map((book, i) => (
+            <li key={book}>
+              <select aria-label={`Place for ${book}`} value={i} onChange={(e) => place(i, Number(e.target.value))}>
+                {picked.map((_, n) => <option key={n} value={n}>{n + 1}</option>)}
+              </select>
+              <span>{book}{book === plan.started && <small>Reading now</small>}</span>
+              <button className="icon-button" aria-label={`Move ${book} earlier`} disabled={i === 0} onClick={() => place(i, i - 1)}><ChevronUp size={20} /></button>
+              <button className="icon-button" aria-label={`Move ${book} later`} disabled={i === picked.length - 1} onClick={() => place(i, i + 1)}><ChevronDown size={20} /></button>
+              <button className="icon-button" aria-label={`Take ${book} off the list`} disabled={book === plan.started} onClick={() => apply(picked.filter((b) => b !== book))}><X size={18} /></button>
+            </li>
+          ))}
+        </ol>
+      )}
+      {rest.length > 0 && (
+        <p className="muted">
+          {picked.length ? "Then" : "Nothing picked yet, so it's"} {rest.slice(0, 3).join(", ")}
+          {rest.length > 3 && ` and ${rest.length - 3} more`}{rest.length > 1 && ", in Bible order"}.
+        </p>
+      )}
+      {plan.kind === "year" && <p className="muted">Each day stays about the same length when the order changes.</p>}
       <ErrorText error={save.error} />
+      {choosing && (
+        <Dialog title="Choose your reading order" onClose={() => setChoosing(false)}>
+          <p className="muted">Tap books in the order you want to read them. Tap one again to take it off. Books you don't pick follow in Bible order.</p>
+          <BookPicker books={left} picked={picked} started={plan.started} onChange={apply} />
+          <ErrorText error={save.error} />
+          <div className="form-actions">
+            <span className="muted" role="status">{chosen ? "Saving…" : save.isSuccess ? "Saved" : ""}</span>
+            <button className="button primary" onClick={() => setChoosing(false)}>Done</button>
+          </div>
+        </Dialog>
+      )}
     </section>
   );
 }
 
-function BookBubble(props: { book: string; first: boolean; onTap: () => void }) {
-  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: props.book });
+/** Books keep their places while she taps; each picked one shows its number. */
+function BookPicker(props: { books: string[]; picked: string[]; started?: string | null; onChange: (books: string[]) => void }) {
+  const all = useGet<BibleBook[]>("/bible/books").data ?? [];
+  const { picked } = props;
   return (
-    <button
-      ref={setNodeRef}
-      className={`bubble${isDragging ? " dragging" : ""}`}
-      aria-current={props.first || undefined}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      onClick={props.onTap}
-      {...listeners}
-    >
-      {props.book}
-    </button>
+    <div className="book-picker">
+      {(["old", "new"] as const).map((testament) => {
+        const books = all.filter((b) => b.testament === testament && props.books.includes(b.name));
+        const name = testament === "old" ? "Old Testament" : "New Testament";
+        return books.length > 0 && (
+          <div key={testament} role="group" aria-label={name}>
+            <h3>{name}</h3>
+            <div>
+              {books.map(({ name: book }) => {
+                const at = picked.indexOf(book);
+                return (
+                  <button
+                    key={book} type="button" aria-pressed={at >= 0} disabled={book === props.started}
+                    onClick={() => props.onChange(at >= 0 ? picked.filter((b) => b !== book) : [...picked, book])}
+                  >
+                    <b>{at >= 0 && at + 1}</b>{book}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -401,17 +440,8 @@ function NewPlan(props: { today: string; onClose: () => void; onCreated: (id: nu
         {picks && (
           <fieldset>
             <legend>{style === "book" ? "Which books?" : "Start with (optional)"}</legend>
-            <p className="muted">{picked.length ? picked.map((b, i) => `${i + 1}. ${b}`).join("  ") : "Tap in the order you want to read them."}</p>
-            <div className="bubbles scroll">
-              {books.data?.map((b) => (
-                <button
-                  key={b.name} type="button" className="bubble" aria-pressed={picked.includes(b.name)}
-                  onClick={() => setPicked(picked.includes(b.name) ? picked.filter((x) => x !== b.name) : [...picked, b.name])}
-                >
-                  {b.name}
-                </button>
-              ))}
-            </div>
+            <p className="muted">Tap in the order you want to read them.</p>
+            <BookPicker books={books.data?.map((b) => b.name) ?? []} picked={picked} onChange={setPicked} />
           </fieldset>
         )}
         <div className="pair">

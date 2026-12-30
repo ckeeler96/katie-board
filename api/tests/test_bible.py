@@ -155,9 +155,7 @@ def test_custom_plan_and_choosing_what_comes_next(api, clock):
     mark(api, before, before["readings"][:2])  # half of today's reading
     clock("2027-01-02T18:00")
 
-    left = list(dict.fromkeys(r["book"] for r in before["readings"][2:]))
-    left.remove("Romans")
-    order = {"books": ["Romans", *left]}
+    order = {"books": ["Romans", "John", "Ruth"]}
     s = api.put("/api/bible/plans/1/order", json=order).json()
     assert (s["next"]["book"], s["next"]["chapter"], s["next"]["day"]) == ("Romans", 1, "2027-01-01")
     after = api.get("/api/bible/plans/1").json()["readings"]
@@ -166,7 +164,63 @@ def test_custom_plan_and_choosing_what_comes_next(api, clock):
     assert {r["day"] for r in after} == {r["day"] for r in before["readings"]}  # same days, same finish
     assert [(r["book"], r["chapter"]) for r in after[17:20]] == [("Romans", 16), ("John", 3), ("John", 4)]
     assert max(by_day(after).values()) < 15 * 200
-    assert api.put("/api/bible/plans/1/order", json={"books": ["Romans"]}).status_code == 409
+
+
+def books_left(api, plan_id=1):
+    plan = api.get(f"/api/bible/plans/{plan_id}").json()
+    return plan, list(dict.fromkeys(r["book"] for r in plan["readings"] if not r["read_on"]))
+
+
+def test_picks_are_kept_through_any_number_of_changes(api):
+    year(api, "custom")
+    in_order = list(BOOKS)
+    picks = []
+    for book in reversed(in_order):  # all 66, one after another
+        picks.append(book)
+        assert api.put("/api/bible/plans/1/order", json={"books": picks}).status_code == 200
+    plan, left = books_left(api)
+    assert plan["picked"] == left == picks
+    for n in range(40):
+        picks.insert(0, picks.pop())
+        api.put("/api/bible/plans/1/order", json={"books": picks})
+    assert books_left(api)[1] == picks
+    for some in (["Job", "Genesis"], []):
+        api.put("/api/bible/plans/1/order", json={"books": some})
+        plan, left = books_left(api)
+        assert plan["picked"] == some and left == some + [b for b in in_order if b not in some]
+    assert len(plan["readings"]) == 1189
+
+
+def test_a_started_book_stays_in_the_list_and_a_finished_one_leaves_it(api):
+    plan = year(api, "custom")
+    mark(api, plan, [r for r in plan["readings"] if r["book"] == "Genesis"][:2])
+    plan, _ = books_left(api)
+    assert (plan["started"], plan["picked"]) == ("Genesis", ["Genesis"])
+    api.put("/api/bible/plans/1/order", json={"books": ["Jude"]})  # left out, it still comes first
+    assert books_left(api)[1][:3] == ["Genesis", "Jude", "Exodus"]
+    api.put("/api/bible/plans/1/order", json={"books": ["Jude", "Genesis", "Ruth"]})  # or later, if she says so
+    plan, left = books_left(api)
+    assert left[:4] == ["Jude", "Genesis", "Ruth", "Exodus"] and plan["started"] is None
+    mark(api, plan, [r for r in plan["readings"] if r["book"] == "Jude"])
+    assert books_left(api)[0]["picked"] == ["Genesis", "Ruth"]
+    assert api.put("/api/bible/plans/1/order", json={"books": ["Jude", "Ruth"]}).status_code == 200  # an older page still lists it
+    assert books_left(api)[1][:3] == ["Genesis", "Ruth", "Exodus"]
+
+
+def test_an_order_arranged_before_picks_were_kept(api):
+    year(api, "custom")
+    chosen = ["Nehemiah", "Job", "Numbers", "Deuteronomy", "Leviticus"]
+    api.put("/api/bible/plans/1/order", json={"books": chosen})
+    with db.tx() as conn:
+        conn.execute("UPDATE bible_plans SET picked = NULL")
+    plan, left = books_left(api)
+    assert plan["picked"] == chosen and left[5:7] == ["Genesis", "Exodus"]
+    with db.tx() as conn:
+        conn.execute("DELETE FROM bible_plans")
+    year(api)
+    with db.tx() as conn:
+        conn.execute("UPDATE bible_plans SET picked = NULL")
+    assert api.get("/api/bible/plans").json()[0]["picked"] == []
 
 
 def test_order_rules(api):
@@ -176,6 +230,8 @@ def test_order_rules(api):
                 {"reading_order": "custom", "first_books": ["John", "John"]}):
         assert api.post("/api/bible/plans/year", json={"start_date": "2027-01-01"} | bad).status_code == 422
     api.post("/api/bible/plans/book", json={"books": ["Jude", "Titus"], "start_date": "2027-01-01"})
+    assert api.put("/api/bible/plans/2/order", json={"books": ["Titus", "Ruth"]}).status_code == 422
+    assert api.put("/api/bible/plans/2/order", json={"books": ["Titus", "Titus"]}).status_code == 422
     s = api.put("/api/bible/plans/2/order", json={"books": ["Titus", "Jude"]}).json()
     assert (s["next"]["book"], s["reading_order"]) == ("Titus", None)
 
