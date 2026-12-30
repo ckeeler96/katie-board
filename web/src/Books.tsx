@@ -1,11 +1,17 @@
-import { BookHeart, Pencil, Plus, Star } from "lucide-react";
+import { BookHeart, Pencil, Plus, Search, Star, WifiOff } from "lucide-react";
 import { useState } from "react";
-import { type Book, type Books, type BookStatus, useGet, useSave } from "./api";
+import { type Book, type Books, type BookStatus, type FoundBook, useGet, useSave } from "./api";
 import { format, toDate } from "./dates";
 import { useLiftoff } from "./Rocket";
 import { Choice, DeleteButton, Dialog, ErrorText, Field, Form, Ring, Stepper } from "./ui";
 
-const useBooks = () => useGet<Books>("/books");
+/** While covers are on their way, or waiting for the internet, keep asking how it's going. */
+const useBooks = () => useGet<Books>("/books", {
+  refetchInterval: (query) => {
+    const lookup = query.state.data?.lookup;
+    return lookup?.checking ? 1500 : lookup?.waiting ? 10_000 : false;
+  },
+});
 const plural = (n: number) => `${n} ${n === 1 ? "book" : "books"}`;
 const finishedIn = (books: Book[], year: number) => books.filter((b) => b.finished_on?.startsWith(String(year)));
 
@@ -19,6 +25,15 @@ function pace(done: number, goal: number, year: number, today: string) {
   const ahead = done - Math.floor(goal * share);
   return `${left}. ${ahead > 0 ? `You're ${plural(ahead)} ahead.` : ahead < 0 ? `${plural(-ahead)} behind pace.` : "Right on pace."}`;
 }
+
+/** A picture from the board's own server, or the title's first letter on a plain cover. */
+function Cover({ src, title }: { src: string | null; title: string }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  return src && broken !== src
+    ? <img className="cover" src={src} alt="" loading="lazy" onError={() => setBroken(src)} />
+    : <span className="cover blank" aria-hidden>{title.trim().charAt(0).toUpperCase()}</span>;
+}
+const savedCover = (b: Book) => (b.has_cover ? `/api/books/${b.id}/cover?v=${b.cover_id}` : null);
 
 const Stars = ({ rating }: { rating: number }) => (
   <span className="stars" role="img" aria-label={`Rated ${rating} out of 5`}>
@@ -45,6 +60,12 @@ export function BooksPage({ today }: { today: string }) {
         <button className="button primary push" onClick={() => setOpen("new")}><Plus size={18} /> Book</button>
       </header>
       <ErrorText error={error} />
+      {data?.lookup.problem && (
+        <p className="waiting" role="status">
+          <WifiOff size={18} aria-hidden /> {data.lookup.problem === "offline" ? "No internet right now." : "Open Library isn't answering right now."} Details
+          and covers for {plural(data.lookup.waiting)} will be looked up once it's back.
+        </p>
+      )}
       {data && (
         <>
           <section className="card">
@@ -89,6 +110,7 @@ export function BooksPage({ today }: { today: string }) {
           </div>
         </>
       )}
+      {data?.lookup.enabled && <small>Book details and covers from <a href="https://openlibrary.org/" target="_blank" rel="noreferrer">Open Library</a>.</small>}
       {liftoff}
       {open && <BookForm book={open === "new" ? undefined : open} today={today} onClose={() => setOpen(null)} />}
       {setting && <GoalForm year={year} goal={goal} onClose={() => setSetting(false)} />}
@@ -103,6 +125,7 @@ function BookRow({ book, onOpen }: { book: Book; onOpen: (book: Book) => void })
   return (
     <li className="book">
       <button className="item" onClick={() => onOpen(book)} aria-label={`Open ${book.title}`}>
+        <Cover src={savedCover(book)} title={book.title} />
         <span>
           <strong>{book.title}</strong>
           <small>{[book.author, book.finished_on && format(book.finished_on, { month: "short", day: "numeric" })].filter(Boolean).join(" · ")}</small>
@@ -124,12 +147,46 @@ function BookRow({ book, onOpen }: { book: Book; onOpen: (book: Book) => void })
   );
 }
 
+/** Matches to choose from. Without internet it says so, and tries again by itself until it works. */
+function Matches({ title, author, onPick }: { title: string; author: string; onPick: (found: FoundBook) => void }) {
+  const found = useGet<FoundBook[]>(`/books/lookup?${new URLSearchParams({ title, author })}`, {
+    refetchInterval: (query) => (query.state.status === "error" ? 10_000 : false), staleTime: Infinity,
+  });
+  if (found.error && !found.data)
+    return (
+      <p className="waiting" role="status">
+        <WifiOff size={18} aria-hidden /> {found.error.message} This keeps trying by itself. You can also type the book in and
+        save it, and it will be looked up later.
+      </p>
+    );
+  if (!found.data) return <p className="muted" role="status">Looking…</p>;
+  if (!found.data.length) return <p className="muted" role="status">Nothing found. Check the spelling, or just type it in.</p>;
+  return (
+    <ul className="results matches" aria-label="Matches">
+      {found.data.map((b) => (
+        <li key={b.work_key}>
+          <button type="button" onClick={() => onPick(b)}>
+            <Cover src={b.cover_id ? `/api/books/covers/${b.cover_id}` : null} title={b.title} />
+            <span><b>{b.title}</b><small>{[b.author, b.year].filter(Boolean).join(" · ")}</small></span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function BookForm({ book, today, onClose, onSaved }: { book?: Book; today: string; onClose: () => void; onSaved?: () => void }) {
   const [form, setForm] = useState({
     title: book?.title ?? "", author: book?.author ?? "", status: book?.status ?? ("reading" as BookStatus),
     finished_on: book?.finished_on ?? today, rating: book?.rating ?? null, notes: book?.notes ?? "",
   });
   const set = (change: Partial<typeof form>) => setForm({ ...form, ...change });
+  const enabled = useBooks().data?.lookup.enabled;
+  const [asked, setAsked] = useState<{ title: string; author: string } | null>(null);
+  // null: she took the cover off. undefined: untouched, so the board keeps what it has.
+  const [picked, setPicked] = useState<Pick<FoundBook, "work_key" | "cover_id"> | null | undefined>();
+  const lookUp = () => form.title.trim() && setAsked({ title: form.title.trim(), author: form.author.trim() });
+  const cover = picked ? picked.cover_id && `/api/books/covers/${picked.cover_id}` : picked === null || !book ? null : savedCover(book);
   const save = useSave(() => { onSaved?.(); onClose(); });
   const path = book ? `/books/${book.id}` : "/books";
   const finished = form.status === "finished";
@@ -137,13 +194,30 @@ export function BookForm({ book, today, onClose, onSaved }: { book?: Book; today
     <Dialog title={book ? book.title : "Add a book"} onClose={onClose}>
       <Form
         submit="Save" busy={save.isPending} error={save.error}
-        onSubmit={() => save.mutate({ method: book ? "PUT" : "POST", path, body: { ...form, finished_on: finished ? form.finished_on : null } })}
+        onSubmit={() => save.mutate({ method: book ? "PUT" : "POST", path, body: { ...form, finished_on: finished ? form.finished_on : null, ...(picked !== undefined && { work_key: picked?.work_key ?? null, cover_id: picked?.cover_id ?? null }) } })}
         extra={book && <DeleteButton busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />}
       >
-        <div className="pair">
+        <div className="book-top">
+          {cover && <Cover src={cover} title={form.title} />}
+          <div className="pair">
           <Field label="Title"><input required autoFocus={!book} maxLength={200} autoComplete="off" value={form.title} onChange={(e) => set({ title: e.target.value })} /></Field>
           <Field label="Author (optional)"><input maxLength={200} autoComplete="off" value={form.author} onChange={(e) => set({ author: e.target.value })} /></Field>
+          </div>
         </div>
+        {enabled && (
+          <div className="row wrap">
+            <button type="button" className="button small" disabled={!form.title.trim()} onClick={lookUp}><Search size={16} /> {cover ? "Find a different one" : "Look it up"}</button>
+            {cover && <button type="button" className="button small" onClick={() => setPicked(null)}>Remove cover</button>}
+            {!asked && !cover && <small>Finds the author and cover</small>}
+          </div>
+        )}
+        {asked && (
+          <Matches {...asked} onPick={(b) => {
+            set({ title: b.title, author: b.author });
+            setPicked({ work_key: b.work_key, cover_id: b.cover_id });
+            setAsked(null);
+          }} />
+        )}
         <Choice<BookStatus>
           legend="Where are you with it?" value={form.status} onChange={(status) => set({ status })}
           options={[{ value: "want", label: "Want to read" }, { value: "reading", label: "Reading now" }, { value: "finished", label: "Finished" }]}

@@ -124,8 +124,13 @@ export type Weather = { enabled: boolean; places: WeatherPlace[]; checking: bool
 export type BookStatus = "want" | "reading" | "finished";
 export type Book = {
   id: number; title: string; author: string; status: BookStatus; finished_on: string | null; rating: number | null; notes: string;
+  work_key: string | null; cover_id: number | null; has_cover: boolean; lookup: "wanted" | "done" | "unsure";
 };
-export type Books = { books: Book[]; goals: Record<number, number> };
+export type FoundBook = { work_key: string; title: string; author: string; year: number | null; cover_id: number | null };
+export type Books = {
+  books: Book[]; goals: Record<number, number>;
+  lookup: { enabled: boolean; waiting: number; checking: boolean; problem: "offline" | "service" | null };
+};
 
 export type Launch = { id: string; mission: string; rocket: string; place: string; at: string; known_to: "minute" | "day" | "month" };
 
@@ -162,7 +167,7 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
 }
 
 /** Read data. The path doubles as its cache key. */
-export const useGet = <T,>(path: string, options: { refetchInterval?: number | ((query: Query<T, ApiError>) => number); enabled?: boolean } = {}) =>
+export const useGet = <T,>(path: string, options: { refetchInterval?: number | ((query: Query<T, ApiError>) => number | false); enabled?: boolean; staleTime?: number } = {}) =>
   useQuery<T, ApiError>({ queryKey: [path], queryFn: () => api<T>("GET", path), ...options });
 
 /** What something would be like before it is saved. The last answer stays up while the next one loads. */

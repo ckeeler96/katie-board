@@ -23,6 +23,7 @@ services:
       LIVE_FLIGHTS: ${LIVE_FLIGHTS:-true}
       LAUNCHES: ${LAUNCHES:-true}
       WEATHER: ${WEATHER:-true}
+      BOOK_LOOKUP: ${BOOK_LOOKUP:-true}
     volumes:
       # Everything Katie enters lives in ./data on the Mac, outside the containers.
       - ./data:/data

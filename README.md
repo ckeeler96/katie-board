@@ -120,6 +120,10 @@ Only the flight's callsign is sent, and only around the time of the flight. Set
 sent. Open-Meteo's free service is for non-commercial use, up to 10,000 requests a day; selling the board as a product
 needs one of its paid plans. Set `WEATHER=false` to turn it off.
 
+**Book details and covers** come from [Open Library](https://openlibrary.org), run by the nonprofit Internet Archive.
+Only a title and author are sent. Covers are saved with the board's own data. A book added without internet is looked
+up once the connection is back. Set `BOOK_LOOKUP=false` to turn it off.
+
 **SpaceX launches** on Home come from [Launch Library 2](https://thespacedevs.com/llapi) by The Space Devs, checked at
 most twice an hour. Only a question for the public schedule is sent. Set `LAUNCHES=false` to turn it off.
 

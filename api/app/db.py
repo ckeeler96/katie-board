@@ -187,6 +187,16 @@ MIGRATIONS = [
         books INTEGER NOT NULL
     );
     """,
+    """
+    ALTER TABLE books ADD COLUMN work_key TEXT;
+    ALTER TABLE books ADD COLUMN cover_id INTEGER;
+    ALTER TABLE books ADD COLUMN lookup TEXT NOT NULL DEFAULT 'wanted';
+    CREATE TABLE book_covers (
+        book_id INTEGER PRIMARY KEY REFERENCES books (id) ON DELETE CASCADE,
+        cover_id INTEGER NOT NULL,
+        image TEXT NOT NULL
+    );
+    """,
 ]
 
 

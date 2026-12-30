@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, bible, common, food, launches, live, oura, travel, weather
+from app import auth, bible, common, food, launches, library, live, oura, travel, weather
 from app.main import app
 
 PASSWORD = "correct horse"
@@ -16,6 +16,10 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setenv("LIVE_FLIGHTS", "true")
     auth._failures.clear()
     live._cache.clear()
+    library._covers.clear()
+    library._state.update(asked=0.0, problem=None, tried=0.0)
+    monkeypatch.setattr(library, "SEARCH_GAP", 0)
+    monkeypatch.setenv("BOOK_LOOKUP", "false")  # tests that want it turn it on
 
     def no_network(*args, **kwargs):
         raise AssertionError("Tests must not use the network")
