@@ -42,6 +42,7 @@ function MochiOutside({ now }: { now: Forecast["now"] }) {
   return (
     <Mochi
       className="outside-cat" night={!now.is_day} umbrella={wet}
+      flag={wet || now.feels <= 40 || (now.is_day && now.code <= 2) ? "weather" : undefined}
       outfit={now.feels <= 40 ? "scarf" : now.is_day && now.code <= 2 ? "shades" : undefined}
     />
   );

@@ -2,6 +2,7 @@ import { geoCentroid, geoDistance, geoInterpolate, geoOrthographic, geoPath } fr
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Live, Status, TravelMap } from "./api";
+import { capture } from "./flags";
 import { format } from "./dates";
 import { drawing, FRAME_MS, graticule, type Point, states, trace, watchSeen, world } from "./shapes";
 
@@ -290,6 +291,7 @@ export function Globe({ map, live, onShow, only, onAll }: Props) {
         } else if (progress > 1.15) {
           progress = 0;
           playedAll = s.atEnd;
+          if (s.current?.flight) capture("globe"); // watched all the way
           if (s.touring) setIndex((i) => (s.atEnd ? 0 : i + 1));
         }
       }

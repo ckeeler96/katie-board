@@ -7,7 +7,7 @@ from zoneinfo import available_timezones
 from fastapi import Depends, FastAPI
 from pydantic import AfterValidator
 
-from . import auth, backup, bible, books, care, daily, db, events, focus, food, goals, launches, oura, planning, reminders, travel, undo, weather
+from . import auth, backup, bible, books, care, daily, db, events, flags, focus, food, goals, launches, oura, planning, reminders, travel, undo, weather
 from .common import Body, Title, hidden_tabs, save_setting, setting, today
 
 
@@ -38,7 +38,7 @@ async def lifespan(_: FastAPI):
 # The built-in API docs page is off because it loads scripts from an outside site.
 app = FastAPI(title="Katie Board", lifespan=lifespan, openapi_url=None)
 app.include_router(auth.router)
-for module in (events, reminders, bible, daily, focus, care, planning, goals, food, oura, travel, launches, weather, books, undo, backup):
+for module in (events, reminders, bible, daily, focus, care, planning, goals, food, oura, travel, launches, weather, books, flags, undo, backup):
     app.include_router(module.router, dependencies=[Depends(auth.require_login)])
 
 

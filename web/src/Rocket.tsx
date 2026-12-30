@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type Launch, useGet } from "./api";
 import { toDay } from "./dates";
+import { capture } from "./flags";
 import { say } from "./toast";
 
 export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -33,6 +34,7 @@ export function Falcon() {
 export function LaunchPad() {
   const [flying, setFlying] = useState(false);
   const launch = () => {
+    capture("rocket");
     if (still()) return say("Liftoff! The Falcon has landed.");
     setFlying(true);
   };
@@ -71,7 +73,10 @@ export function useLiftoff(day: string, done: number, total: number) {
   const before = useRef({ day, done, total });
   useEffect(() => {
     const b = before.current;
-    if (b.day === day && b.total === total && done > b.done && done === total && !still()) setUp(true);
+    if (b.day === day && b.total === total && done > b.done && done === total) {
+      capture("liftoff");
+      if (!still()) setUp(true);
+    }
     before.current = { day, done, total };
   }, [day, done, total]);
   return up && <Liftoff onGone={() => setUp(false)} />;

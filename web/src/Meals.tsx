@@ -6,6 +6,7 @@ import {
   type Groceries, type GroceryItem, type Meal, type PlannedMeal, type Slot, type Store, useGet, useSave,
 } from "./api";
 import { addDays, dayRange, format, longDay, toDate } from "./dates";
+import { capture } from "./flags";
 import { Mochi } from "./Mochi";
 import { say } from "./toast";
 import { ChickenNote, CLOSED, isChicken, isClosed, isTea, pourTea, Sandwich } from "./Treats";
@@ -90,7 +91,7 @@ function Week({ today, onShowList }: { today: string; onShowList: () => void }) 
     move.mutate(
       { method: "PUT", path: `/meal-plan/${m.id}`, body: { ...to, eating_out, people, guests, ...(meal_id ? { meal_id } : { title }) } },
       {
-        onSuccess: () => say(isClosed(title, to.day, eating_out) ? CLOSED : `${title} moved to ${format(to.day, { weekday: "long" })} ${to.slot}`),
+        onSuccess: () => say(isClosed(title, to.day, eating_out) ? (capture("sunday"), CLOSED) : `${title} moved to ${format(to.day, { weekday: "long" })} ${to.slot}`),
         onSettled: () => setMoved({}), // only runs for the newest move
       },
     );

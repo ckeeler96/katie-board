@@ -459,6 +459,16 @@ nav a.focus-pill { justify-content: center; gap: 8px; margin: -4px 0 10px; paddi
 .planned-meal small { display: block; font-weight: 400; }
 .planned-meal.out { background: var(--warm); }
 .planned-meal:hover { filter: brightness(.96); } .planned-meal.dragging { position: relative; z-index: 3; box-shadow: 0 8px 22px #0004; cursor: grabbing; filter: none; }
+/* The flag hunt */
+.flag-popup { position: fixed; inset: 18px 18px auto auto; margin: 0; width: max-content; max-width: calc(100vw - 36px); padding: 14px 18px; border: 1px solid #ff9fc0; border-radius: 14px; background: #1b0f16; color: #ffd9e5; font-family: ui-monospace, Menlo, monospace; box-shadow: 0 10px 34px #0008; pointer-events: none; }
+.flag-popup small { display: block; color: #ff9fc0; } .flag-popup strong { overflow-wrap: anywhere; margin-right: 10px; } .flag-popup p { margin-top: 6px; font-size: .88rem; }
+.terminal { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 28px; padding: 26px 30px; border-radius: 24px; background: #1b0f16; color: #ffd9e5; font-family: ui-monospace, Menlo, monospace; } .terminal > div:first-child { flex: 1 1 240px; } .terminal h1 { margin-bottom: 14px; color: #ff9fc0; } .terminal .pet { width: 128px; margin: 0; }
+.flag-count { font-size: 1.3rem; font-weight: 700; } .flag-bar { height: 10px; max-width: 420px; margin-top: 10px; border-radius: 5px; background: #ffffff1f; overflow: hidden; } .flag-bar i { display: block; height: 100%; background: #ff9fc0; }
+.final-message { flex: 1 0 100%; padding-top: 16px; border-top: 1px dashed #ffffff40; } .final-message strong { display: block; margin-top: 8px; font: 400 1.5rem/1.45 var(--heading); color: #fff; white-space: pre-line; }
+.flag-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; } .flag-list li { flex-direction: row; display: flex; gap: 12px; padding: 14px 18px; color: var(--muted); } .flag-list svg { flex: none; margin-top: 2px; } .flag-list code { font: 700 .95rem ui-monospace, Menlo, monospace; overflow-wrap: anywhere; } .flag-list small { display: block; margin-top: 3px; } .flag-list .got { color: var(--ink); } .flag-list .got svg { color: var(--accent); fill: var(--accent); } .flag-list .bonus { font-weight: 700; }
+.hoodie { fill: #22222a; stroke: #0c0c10; stroke-width: 1.4; stroke-linejoin: round; } .string { fill: none; stroke: #d9d9e2; stroke-width: 1.8; stroke-linecap: round; } .terminal-ink { fill: none; stroke: #ff9fc0; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-color-scheme: dark) { .hoodie { stroke: #6a6a78; } } .terminal .hoodie { stroke: #6a6a78; }
+
 /* Chick-fil-A and sweet tea */
 .sandwich { width: 24px; height: 20px; margin-right: 6px; vertical-align: -4px; } .sandwich .bun { fill: #e0a04e; } .sandwich .chicken { fill: #a85a1c; } .sandwich .pickle { fill: #7d9b3c; } .sandwich .seed { stroke: #fff3d6; stroke-width: 1.3; stroke-linecap: round; }
 .chicken-note { display: flex; flex-wrap: wrap; align-items: end; gap: 0 4px; padding: 10px 14px; border-radius: 16px; background: var(--tint); } .chicken-note .pet { width: 92px; margin: 0; } .chicken-note p { flex: 1 1 170px; align-self: center; margin-left: 10px; }

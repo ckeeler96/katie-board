@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Flame, ImagePlus, Pencil, Plus, X } from "lucide-react";
 import { type ChangeEvent, useState } from "react";
+import { capture } from "./flags";
 import { type Challenge, type Goal, type GoalArea, type VisionBoard, useGet, useSave } from "./api";
 import { addDays, format, longDay, shortDay } from "./dates";
 import { Mochi } from "./Mochi";
@@ -88,7 +89,7 @@ function Goals({ today }: { today: string }) {
       {data?.length === 0
         ? <section className="card empty"><h2>What would you love to do?</h2><p>Give a goal a photo, a few steps or a number to reach, and watch it fill up.</p>{add}</section>
         : <div>{add}</div>}
-      <div className="goal-grid">{open.map((g) => <GoalCard key={g.id} goal={g} today={today} onEdit={() => setForm(g)} onReached={() => setFlying(!still())} />)}</div>
+      <div className="goal-grid">{open.map((g) => <GoalCard key={g.id} goal={g} today={today} onEdit={() => setForm(g)} onReached={() => { capture("liftoff"); setFlying(!still()); }} />)}</div>
       {done.length > 0 && <><h2>Reached</h2><div className="goal-grid">{done.map((g) => <GoalCard key={g.id} goal={g} today={today} onEdit={() => setForm(g)} />)}</div></>}
       {form && <GoalForm goal={form === "new" ? undefined : form} today={today} onClose={() => setForm(null)} />}
       {flying && <Liftoff onGone={() => setFlying(false)} />}

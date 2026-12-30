@@ -1,5 +1,6 @@
 import { Pause, Play, Rocket, Timer, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { capture } from "./flags";
 import { type Focus, useGet, useSave } from "./api";
 import { toDay } from "./dates";
 import { notify } from "./Reminders";
@@ -77,6 +78,7 @@ export function FocusPill() {
     const words = `${minutes} minutes of focus${running.title ? ` on ${running.title}` : ""}. Well done!`;
     say(words);
     notify(`focus ${running.key}`, "Focus time is up", words);
+    capture("liftoff");
     if (recent && !still()) setLift(true);
   }, [over, running]);
 

@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { type ApiError, useSave } from "./api";
 import { addDays, toDay } from "./dates";
+import { capture } from "./flags";
 import { hearts } from "./hearts";
 import { say, Toast } from "./toast";
 
@@ -94,7 +95,10 @@ export function Check(props: { checked: boolean; label: string; disabled?: boole
       checked={props.checked}
       disabled={props.disabled}
       onChange={(e) => {
-        if (e.target.checked && e.target.closest("li")) hearts(e.target);
+        if (e.target.checked && e.target.closest("li")) {
+          hearts(e.target);
+          capture("hearts");
+        }
         props.onChange();
       }}
     />

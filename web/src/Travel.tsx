@@ -1,6 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import { ArrowUp, Car, Luggage, MapPin, Pencil, Plane, Play, Plus, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { capture } from "./flags";
 import {
   api, type Airport, ApiError, type Drive, type Flight, type Live, type Place, type Status, type Town, type TravelMap, type Trip, useGet, useSave,
 } from "./api";
@@ -202,7 +203,9 @@ const span = (minutes: number) => [Math.floor(minutes / 60) && `${Math.floor(min
  */
 function OnConcorde({ flight }: { flight: Flight }) {
   const minutes = Math.round((flight.distance_km / 2160 * 60 + 55) / 5) * 5;
-  if (minutes >= flight.duration_minutes) return null;
+  const faster = minutes < flight.duration_minutes;
+  useEffect(() => { if (faster) capture("supersonic"); }, [faster]);
+  if (!faster) return null;
   return (
     <p className="on-concorde">
       On Concorde: about <strong>{span(minutes)}</strong> instead of {span(flight.duration_minutes)}

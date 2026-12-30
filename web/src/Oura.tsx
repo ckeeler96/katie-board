@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { capture } from "./flags";
 import { type OuraDay, type OuraNumbers, type OuraStatus, useGet, useSave } from "./api";
 import { addDays, shortDay } from "./dates";
 import { Mochi } from "./Mochi";
@@ -85,6 +86,8 @@ export function OuraPage({ today }: { today: string }) {
   const byDay = new Map(recent.data?.map((d) => [d.day, d]));
   const days = Array.from({ length: span }, (_, i) => addDays(today, i - span + 1));
   const steps = byDay.get(day)?.steps;
+  const measured = !!steps && steps >= 500;
+  useEffect(() => { if (measured) capture("steps"); }, [measured]);
   if (status && !status.connected && !status.days_saved)
     return (
       <section className="card">
@@ -118,9 +121,9 @@ export function OuraPage({ today }: { today: string }) {
             ))}
             <section className="card cat-nap">
               <h2>Mochi's sleep score</h2>
-              <Mochi night />
+              <Mochi night flag="sleep" />
               <p><strong>100.</strong> <span className="muted">Every single night. No ring needed.</span></p>
-              {!!steps && steps >= 500 && (
+              {measured && (
                 <p className="falcons">🚀 <span>{day === today ? "Your steps so far today" : "Your steps that day"} would stretch as far as about <strong>{inFalcons(steps)} Falcon 9s</strong> lying end to end.</span></p>
               )}
             </section>

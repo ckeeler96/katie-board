@@ -7,6 +7,7 @@ import { BooksPage } from "./Books";
 import { CalendarPage } from "./Calendar";
 import { CarePage } from "./Care";
 import { DailyPage } from "./Daily";
+import { FlagPopup, FlagsPage } from "./FlagHunt";
 import { FocusPill } from "./Focus";
 import { GoalsPage } from "./Goals";
 import { HomePage } from "./Home";
@@ -32,6 +33,7 @@ const underMore = ["oura", "planner", "goals", "weather", "books", "care", "trav
 const pageFromHash = () => {
   if (location.pathname === "/oura") return "settings"; // coming back from Oura's sign-in
   const id = location.hash.slice(1);
+  if (id === "flags") return id; // not in the menu, on purpose
   return pages.some((p) => p.id === id) ? id : "home";
 };
 
@@ -131,11 +133,13 @@ export function App() {
         {page === "travel" && (
           <Suspense fallback={<p>Loading the globe…</p>}><TravelPage today={today} /></Suspense>
         )}
+        {page === "flags" && <FlagsPage name={display_name} />}
         {page === "settings" && <SettingsPage settings={settings.data} />}
       </main>
       <Reminders />
       <Notice />
       <Treats />
+      <FlagPopup />
     </div>
   );
 }

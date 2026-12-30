@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { capture } from "./flags";
 import { type RecapYear, useGet } from "./api";
 import { Mochi } from "./Mochi";
 import { Falcon, still } from "./Rocket";
@@ -50,6 +51,8 @@ export function Recap({ year, onClose }: { year: number; onClose: () => void }) 
     const timer = setTimeout(() => setAt(at + 1), SECONDS * 1000);
     return () => clearTimeout(timer);
   });
+  const ended = !!data && at === last;
+  useEffect(() => { if (ended) capture("wrapped"); }, [ended]);
   const scene = middle[at - 1];
   return (
     <Dialog title={`${year} wrapped`} onClose={onClose}>

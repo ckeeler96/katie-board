@@ -1,11 +1,13 @@
 import { Plus } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, type MouseEvent, useEffect, useState } from "react";
 import { type CalendarItem, type Care, type Day, type Groceries, type Habit, type Plan, type PlannedMeal, type Todo, type TravelMap, useGet } from "./api";
 import { ReadingList } from "./Bible";
 import { BooksCard } from "./Books";
 import { ItemDialog, ItemRow, useItemDialog } from "./Calendar";
 import { addDays, covers, dayRange, longDay, shortDay } from "./dates";
 import { HabitRow, TodoRow } from "./Daily";
+import { capture } from "./flags";
+import { hearts } from "./hearts";
 import { mealDetail, openMealsAt, slots } from "./Meals";
 import { Mochi } from "./Mochi";
 import { OuraLine } from "./Oura";
@@ -39,6 +41,18 @@ const Cloud = ({ x, y, size }: { x: number; y: number; size: number }) => (
 const TULIPS = Array.from({ length: 15 }, (_, i) => ({
   x: 14 + i * 27 + (i % 3) * 5, y: 153 - (i % 4) * 5, size: 0.95 + ((i * 7) % 5) * 0.12, tone: ((i % 3) + 1) as 1 | 2 | 3,
 }));
+
+/** Two things up there can be caught: Concorde, and the sun or moon. By position, since the words lie over them. */
+function catchInSky(e: MouseEvent<HTMLElement>) {
+  if ((e.target as Element).closest("a, button")) return;
+  for (const [what, flag] of [[".concorde", "concorde"], [".orb", "sky"]]) {
+    const box = e.currentTarget.querySelector(what)?.getBoundingClientRect();
+    if (box && e.clientX > box.left - 8 && e.clientX < box.right + 8 && e.clientY > box.top - 8 && e.clientY < box.bottom + 8) {
+      hearts(e.currentTarget.querySelector(what)!);
+      return capture(flag);
+    }
+  }
+}
 
 const isNight = (now: Date) => now.getHours() < 6 || now.getHours() >= 21;
 
@@ -112,7 +126,7 @@ export function HomePage({ name, today }: { name: string; today: string }) {
 
   return (
     <>
-      <section className="hero">
+      <section className="hero" onClick={catchInSky}>
         <div>
           <h1>{greeting}, <span className="her-name">{name}</span></h1>
           <p>{longDay(today)}{on("weather") && <WeatherGlance />}</p>

@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { toDate } from "./dates";
+import { capture } from "./flags";
 import { Mochi } from "./Mochi";
 import { say } from "./toast";
 
@@ -28,8 +29,10 @@ export const Sandwich = () => (
 
 /** Shows as soon as she types it, before anything is saved. */
 export function ChickenNote({ title, day, out }: { title: string; day: string; out: boolean }) {
-  if (!isChicken(title)) return null;
+  const chicken = isChicken(title);
   const closed = isClosed(title, day, out);
+  useEffect(() => { if (chicken) capture(closed ? "sunday" : "sign"); }, [chicken, closed]);
+  if (!chicken) return null;
   const lines = closed ? ["CLOZED", "SUNDAY"] : ["EAT MOR", "CHIKIN"];
   return (
     <div className="chicken-note" role="status">
@@ -64,6 +67,7 @@ const subscribe = (tell: () => void) => {
 
 export function pourTea() {
   set("pour");
+  capture("pour");
   say("The good stuff is home.");
 }
 
@@ -75,6 +79,7 @@ export function earnTea(day: string) {
     localStorage.setItem(DAY_KEY, day);
   } catch { /* private browsing: it may show again */ }
   set("glass");
+  capture("glass");
   say("Goal met. You've earned a Milo's.");
 }
 
