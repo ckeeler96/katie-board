@@ -29,7 +29,7 @@ function Head({ eyes }: { eyes: Eyes }) {
 
 const Bow = () => <path className="ribbon" d="M50 61c-4-5-12-7-13-3s3 9 13 5c10 4 14-1 13-5s-9-2-13 3Z" />;
 
-export type Outfit = "helmet" | "shades" | "glasses" | "scarf" | "chef" | "spa" | "cross" | "hoodie";
+export type Outfit = "helmet" | "shades" | "glasses" | "scarf" | "chef" | "spa" | "cross" | "hoodie" | "rider";
 
 /** Drawn over Mochi once the rest of her is there. */
 const outfits: Record<Outfit, ReactNode> = {
@@ -56,14 +56,22 @@ const outfits: Record<Outfit, ReactNode> = {
       <path className="string" d="M43 61v15M57 61v15" /><path className="terminal-ink" d="M40 86l6 4-6 4M50 95h10" />
     </>
   ),
+  rider: (
+    <>
+      <path className="hoodie" d="M27 106C20 76 34 57 50 57s30 19 23 49Z" />
+      <ellipse className="hoodie" cx="41" cy="104" rx="8.5" ry="5" /><ellipse className="hoodie" cx="59" cy="104" rx="8.5" ry="5" />
+      <path className="strap" d="M35 64l28 34M65 64L37 98" /><circle className="gold" cx="50" cy="81" r="5" />
+    </>
+  ),
   cross: <path className="gold" d="M48.4 68h3.2v4.6h4.4v3.2h-4.4v9.2h-3.2v-9.2H44v-3.2h4.4Z" />,
   scarf: <><path className="ribbon" d="M57 62l12 3-2 24-10-2Z" /><path className="ribbon" d="M27 53c12 9 34 9 46 0 3 5 2 9-2 11-12 6-30 6-42 0-4-2-5-6-2-11Z" /></>,
   chef: <><path className="hat" d="M35 17c-9-3-9-17 2-18 3-11 23-11 26 0 11 1 11 15 2 18Z" /><path className="hat" d="M35 14h30v7q-15-4-30 0Z" /></>,
 };
 
-function Sitting({ eyes, outfit }: { eyes: Eyes; outfit?: Outfit }) {
+export function Sitting({ eyes, outfit }: { eyes: Eyes; outfit?: Outfit }) {
   const inSpace = outfit === "helmet";
   const hooded = outfit === "hoodie";
+  const riding = outfit === "rider";
   return (
     <svg viewBox="0 0 112 112" aria-hidden>
       <g className="mochi-tail">
@@ -74,12 +82,19 @@ function Sitting({ eyes, outfit }: { eyes: Eyes; outfit?: Outfit }) {
       <ellipse className="fur" cx="41" cy="104" rx="8.5" ry="5" /><ellipse className="fur" cx="59" cy="104" rx="8.5" ry="5" />
       {inSpace && outfits.helmet}
       {hooded && outfits.hoodie}
+      {riding && outfits.rider}
       <Head eyes={eyes} />
       {inSpace
         ? <><circle className="visor" cx="50" cy="33" r="34" /><path className="shine" d="M27 24q5-10 14-14" /><rect className="suit" x="31" y="61" width="38" height="8" rx="4" /></>
-        : outfit !== "scarf" && !hooded && <Bow />}
+        : outfit !== "scarf" && !hooded && !riding && <Bow />}
       {hooded && outfits.shades}
-      {outfit && !inSpace && !hooded && outfits[outfit]}
+      {riding && (
+        <g className="goggles">
+          <path className="band" d="M24 27C34 15 66 15 76 27l-1 5C64 21 36 21 25 32Z" />
+          <circle cx="40" cy="20.5" r="7.5" /><circle cx="60" cy="20.5" r="7.5" />
+        </g>
+      )}
+      {outfit && !inSpace && !hooded && !riding && outfits[outfit]}
     </svg>
   );
 }

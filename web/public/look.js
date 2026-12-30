@@ -4,5 +4,5 @@
   var mode = saved("look-mode");
   page.theme = saved("look") || "peony";
   page.bg = saved("look-background") || "";
-  page.mode = mode === "light" || mode === "dark" ? mode : matchMedia("(prefers-color-scheme: dark)").matches || page.theme === "hacker" ? "dark" : "light";
+  page.mode = mode === "light" || mode === "dark" ? mode : matchMedia("(prefers-color-scheme: dark)").matches || page.theme === "hacker" || page.theme === "rider" ? "dark" : "light";
 })();

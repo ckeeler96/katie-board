@@ -1,9 +1,11 @@
 import { BookHeart, Pencil, Plus, Search, Star, WifiOff } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { type Book, type Books, type BookStatus, type FoundBook, useGet, useSave } from "./api";
 import { format, toDate } from "./dates";
+import { isDragonBook, LittleDragon } from "./Dragons";
 import { Mochi } from "./Mochi";
 import { LaunchPad, useLiftoff } from "./Rocket";
+import { flyover } from "./Treats";
 import { Choice, DeleteButton, Dialog, ErrorText, Field, Form, Ring, Stepper } from "./ui";
 
 /** While covers are on their way, or waiting for the internet, keep asking how it's going. */
@@ -53,6 +55,7 @@ export function BooksPage({ today }: { today: string }) {
   const goal = data?.goals[year];
   const liftoff = useLiftoff(String(year), Math.min(done.length, goal ?? 0), goal ?? 0);
   const reading = books.filter((b) => b.status === "reading");
+  const riding = reading.some(isDragonBook);
   const want = books.filter((b) => b.status === "want");
   return (
     <>
@@ -86,7 +89,7 @@ export function BooksPage({ today }: { today: string }) {
                 <button key={b.id} className={`spine tone-${(b.id % 5) + 1}`} title={b.title} onClick={() => setOpen(b)}
                   style={{ height: 118 + ((b.id * 37) % 5) * 9 }}><span>{b.title}</span></button>
               ))}
-              <Mochi outfit="glasses" /><LaunchPad />
+              <Mochi outfit={riding ? "rider" : "glasses"} />{riding && <LittleDragon />}<LaunchPad />
             </div>
           </section>
           <div className="home-grid">
@@ -183,21 +186,28 @@ export function BookForm({ book, today, onClose, onSaved }: { book?: Book; today
     finished_on: book?.finished_on ?? today, rating: book?.rating ?? null, notes: book?.notes ?? "",
   });
   const set = (change: Partial<typeof form>) => setForm({ ...form, ...change });
-  const enabled = useBooks().data?.lookup.enabled;
+  const { data } = useBooks();
+  const enabled = data?.lookup.enabled;
   const [asked, setAsked] = useState<{ title: string; author: string } | null>(null);
   // null: she took the cover off. undefined: untouched, so the board keeps what it has.
   const [picked, setPicked] = useState<Pick<FoundBook, "work_key" | "cover_id"> | null | undefined>();
   const lookUp = () => form.title.trim() && setAsked({ title: form.title.trim(), author: form.author.trim() });
   const cover = picked ? picked.cover_id && `/api/books/covers/${picked.cover_id}` : picked === null || !book ? null : savedCover(book);
-  const save = useSave(() => { onSaved?.(); onClose(); });
+  const dragons = useRef(false);
+  const save = useSave(() => { onSaved?.(); onClose(); if (dragons.current) flyover(); });
   const path = book ? `/books/${book.id}` : "/books";
   const finished = form.status === "finished";
   return (
     <Dialog title={book ? book.title : "Add a book"} onClose={onClose}>
       <Form
         submit="Save" busy={save.isPending} error={save.error}
-        onSubmit={() => save.mutate({ method: book ? "PUT" : "POST", path, body: { ...form, finished_on: finished ? form.finished_on : null, ...(picked !== undefined && { work_key: picked?.work_key ?? null, cover_id: picked?.cover_id ?? null }) } })}
-        extra={book && <DeleteButton busy={save.isPending} onDelete={() => save.mutate({ method: "DELETE", path })} />}
+        onSubmit={() => {
+          // "Finished" on the list opens this form already set to finished, so what's saved decides if it's news.
+          const before = data?.books.find((b) => b.id === book?.id)?.status;
+          dragons.current = isDragonBook(form) && (!book || (finished && before !== "finished"));
+          save.mutate({ method: book ? "PUT" : "POST", path, body: { ...form, finished_on: finished ? form.finished_on : null, ...(picked !== undefined && { work_key: picked?.work_key ?? null, cover_id: picked?.cover_id ?? null }) } });
+        }}
+        extra={book && <DeleteButton busy={save.isPending} onDelete={() => { dragons.current = false; save.mutate({ method: "DELETE", path }); }} />}
       >
         <div className="book-top">
           {cover && <Cover src={cover} title={form.title} />}

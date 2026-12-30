@@ -8,6 +8,7 @@ export const themes = [
   { id: "peach", name: "Peach", swatch: "#ffb48c" },
   { id: "chicken", name: "Chick-fil-A", swatch: "linear-gradient(135deg, #c8102e 50%, #fff8ee 50%)" },
   { id: "hacker", name: "Hack The Box", swatch: "linear-gradient(135deg, #111927 50%, #9fef00 50%)" },
+  { id: "rider", name: "Rider", swatch: "linear-gradient(135deg, #17111f 50%, #8b5cd6 50% 78%, #e5b54a 78%)" },
 ];
 export const backgrounds = [
   { id: "", name: "Matches the color", swatch: "" },
@@ -23,6 +24,9 @@ export const modes = [
   { id: "light", name: "Light" },
   { id: "dark", name: "Dark" },
 ];
+
+/** These are dark unless she says otherwise. */
+export const darkFirst = ["hacker", "rider"];
 
 /** Each device remembers its own. public/look.js reads the same three before the page is drawn, so keep the two in step. */
 const KEYS = { theme: "look", background: "look-background", mode: "look-mode" };
@@ -41,8 +45,7 @@ export function applyLook({ theme, background, mode } = currentLook()) {
   const page = document.documentElement;
   page.dataset.theme = theme;
   page.dataset.bg = background;
-  // A terminal is dark unless she says otherwise.
-  page.dataset.mode = mode !== "auto" ? mode : macIsDark.matches || theme === "hacker" ? "dark" : "light";
+  page.dataset.mode = mode !== "auto" ? mode : macIsDark.matches || darkFirst.includes(theme) ? "dark" : "light";
   // The bar around the page on phones matches the sidebar, in light and dark.
   const side = getComputedStyle(page).getPropertyValue("--side").trim();
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", side);

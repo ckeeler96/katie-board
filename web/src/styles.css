@@ -50,6 +50,9 @@
 [data-theme="hacker"] {
   --side: #1a2332; --side-ink: #dbe6fa; --side-hover: #2a374d; --tab: #9fef00; --tab-ink: #111927; --accent: #3c6b00; --on-accent: #fff; --tint: #e9f5d3; --bg: #f1f4f9; --card: #fff; --line: #dce3ee; --ink: #151f2e; --muted: #53617a; --edge: #77859e; --sky-1: #e3ecf7; --sky-2: #eaf6d6; --petal-1: #6fb000; --petal-2: #a6dd3a; --petal-3: #1fb992; --world: #141d2b; --globe-sea: #0a101a; --globe-land: #4c7a26; --globe-grid: #1f2c40; --planned: #9fef00;
 }
+[data-theme="rider"] {
+  --side: #241733; --side-ink: #efe4ff; --side-hover: #39264f; --tab: #e8bc55; --tab-ink: #241733; --accent: #6534a6; --on-accent: #fff; --tint: #eee5fa; --bg: #f7f4fb; --card: #fff; --line: #e3d9ef; --ink: #20162c; --muted: #655775; --edge: #85759a; --sky-1: #e6dbf7; --sky-2: #fbf0d3; --petal-1: #7d47c4; --petal-2: #b593e8; --petal-3: #e0aa35; --world: #2a1a40; --globe-sea: #150b22; --globe-land: #6f4d9e; --globe-grid: #3a2656; --planned: #f0c860;
+}
 /* Dark, when the Mac or phone is, or when she says so. look.js and theme.ts decide. */
 [data-mode="dark"] {
   color-scheme: dark;
@@ -90,6 +93,9 @@
 [data-mode="dark"][data-theme="hacker"] {
   --side: #0d131d; --side-ink: #c7d3ea; --side-hover: #1c273a; --tab: #9fef00; --tab-ink: #111927; --accent: #9fef00; --on-accent: #111927; --tint: #22301f; --bg: #111927; --card: #1a2332; --line: #2c3a50; --ink: #e4ecf9; --muted: #a4b1cd; --edge: #6b7c9c; --sky-1: #14202f; --sky-2: #1d3223; --petal-1: #9fef00; --petal-2: #cfff70; --petal-3: #2ee7b6; --world: #0b1220; --globe-sea: #050a12; --globe-land: #3f6b22; --globe-grid: #17243a; --planned: #2ee7b6; --hill: #2b5a2f; --hill-2: #1f4527; --stem: #6fb31a; --event: #4e8f00;
 }
+[data-mode="dark"][data-theme="rider"] {
+  --side: #08060c; --side-ink: #e6d9fa; --side-hover: #241a33; --tab: #e8bc55; --tab-ink: #1c1228; --accent: #c6a1ff; --on-accent: #1e0f36; --tint: #2f2145; --bg: #100c17; --card: #1b1526; --line: #352a48; --ink: #f1eafb; --muted: #b7a8cf; --edge: #81709e; --sky-1: #1a1129; --sky-2: #382552; --petal-1: #9560e0; --petal-2: #c6a1ff; --petal-3: #e8bc55; --world: #1a1029; --globe-sea: #0a0611; --globe-land: #634391; --globe-grid: #2b1d42; --planned: #f0c860; --hill: #35294a; --hill-2: #271d38; --stem: #6f5a94; --event: #8450cf;
+}
 /* A background of her own choosing, under any color. */
 [data-bg="gray"] { --bg: #e7e8e6; } [data-mode="dark"][data-bg="gray"] { --bg: #161716; }
 [data-bg="blush"] { --bg: #ffe9ef; } [data-mode="dark"][data-bg="blush"] { --bg: #21121a; }
@@ -99,12 +105,13 @@
 [data-bg="butter"] { --bg: #fdf3d2; } [data-mode="dark"][data-bg="butter"] { --bg: #1d190c; }
 * { box-sizing: border-box; }
 body { margin: 0; }
-/* Hack The Box types like a terminal, on a faint grid. Chick-fil-A stands on faint cow spots. */
+/* Hack The Box types like a terminal, on a faint grid. Chick-fil-A stands on faint cow spots, and Rider under distant lightning. */
 [data-theme="hacker"] { --heading: ui-monospace, "SF Mono", Menlo, monospace; --script: ui-monospace, "SF Mono", Menlo, monospace; }
 [data-theme="hacker"] .her-name { font-weight: 700; letter-spacing: -.04em; } [data-theme="hacker"] .her-name::after { content: "_"; }
 [data-theme="hacker"] :is(h1, h2, h3) { font-weight: 700; letter-spacing: -.02em; }
 [data-theme="hacker"] body { min-height: 100dvh; background: linear-gradient(#7f9fd012 1px, #0000 1px) 0 0/32px 32px, linear-gradient(90deg, #7f9fd012 1px, #0000 1px) 0 0/32px 32px; }
 [data-theme="chicken"] body { min-height: 100dvh; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='380' fill='%23806050' fill-opacity='.075'%3E%3Cpath d='M40 60c20-34 74-30 82 0 7 26-14 30-20 50-7 24-40 22-52 4-11-17-24-32-10-54ZM262 36c26-20 66-6 62 22-3 20-24 18-40 30-18 13-42 0-40-20 1-14 6-23 18-32ZM196 196c30-18 76 0 70 34-5 26-30 18-44 38-16 22-52 8-54-18-2-24 8-42 28-54ZM346 238c20-8 44 6 40 26-4 18-18 16-26 28-10 14-34 6-36-12-2-18 6-34 22-42ZM60 268c18-14 48-4 46 18-2 18-18 16-26 28-10 14-36 4-36-16 0-14 4-22 16-30Z'/%3E%3C/svg%3E") 0 0/420px 380px; }
+[data-theme="rider"] body { min-height: 100dvh; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='460' fill='none' stroke='%239a6bff' stroke-opacity='.13' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M96 20l-26 62 30 6-34 70 26 6-22 58M70 82l-34 26M66 158l-30 20M392 210l-22 54 28 8-38 66 24 8-20 62M370 264l40 20 6 34M360 338l-30 16'/%3E%3C/svg%3E") 0 0/520px 460px; }
 h1, h2, h3, .big, .countdown, .totals dd, .number { font-family: var(--heading); font-weight: 400; }
 h1, h2, h3, p, ul, dl, dd, figure { margin: 0; }
 h1 { font-size: 2.1rem; line-height: 1.2; }
@@ -125,6 +132,7 @@ button:disabled { cursor: default; }
 nav { position: sticky; top: 0; height: 100dvh; padding: 24px 14px; color: var(--side-ink); display: flex; flex-direction: column; gap: 4px;
   /* Barely-there gingham. */
   background: linear-gradient(#ffffff0f 50%, #0000 50%) 0 0/24px 24px, linear-gradient(90deg, #ffffff0f 50%, #0000 50%) 0 0/24px 24px, var(--side); }
+[data-theme="rider"] nav { background-image: linear-gradient(#ffffff08 50%, #0000 50%), linear-gradient(90deg, #ffffff08 50%, #0000 50%); }
 nav::after { content: ""; position: absolute; left: 100%; top: 0; bottom: 0; width: 11px; pointer-events: none; background: radial-gradient(circle at 0 50%, var(--side) 10.5px, #0000 11px) 0 0/11px 22px repeat-y; }
 nav :focus-visible { outline-color: var(--side-ink); }
 nav a { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 12px; color: inherit; text-decoration: none; font-weight: 650; }
@@ -516,6 +524,14 @@ nav a.focus-pill { justify-content: center; gap: 8px; margin: -4px 0 10px; paddi
 .sandwich { width: 24px; height: 20px; margin-right: 6px; vertical-align: -4px; } .sandwich .bun { fill: #e0a04e; } .sandwich .chicken { fill: #a85a1c; } .sandwich .pickle { fill: #7d9b3c; } .sandwich .seed { stroke: #fff3d6; stroke-width: 1.3; stroke-linecap: round; }
 .chicken-note { display: flex; flex-wrap: wrap; align-items: end; gap: 0 4px; padding: 10px 14px; border-radius: 16px; background: var(--tint); } .chicken-note .pet { width: 92px; margin: 0; } .chicken-note p { flex: 1 1 170px; align-self: center; margin-left: 10px; }
 .cat-sign { width: 150px; height: 112px; } .cat-sign .board { fill: #fffdf6; stroke: #7a6a58; stroke-width: 2; } .cat-sign .post { fill: #a07a50; } .cat-sign text { fill: #1d1a1a; font: 700 27px "Marker Felt", "Chalkboard SE", "Comic Sans MS", cursive; } .cat-sign .small-paint { font-size: 12.5px; }
+/* Fourth Wing */
+.strap { fill: none; stroke: #8b6bb8; stroke-width: 3; } .goggles { fill: #f0bd4da6; stroke: #2a2230; stroke-width: 2.6; } .goggles .band { fill: #2a2230; stroke: none; }
+.dragon { display: block; width: 100%; overflow: visible; }
+.scales { fill: #1c1922; stroke: #6d5f85; stroke-width: 1.8; stroke-linejoin: round; } .wing { fill: #2b2536; stroke: #6d5f85; stroke-width: 2; stroke-linejoin: round; } .far.wing { fill: #17141d; } .bones { fill: none; stroke: #6d5f85; stroke-width: 2.4; stroke-linecap: round; } .spikes { fill: #6d5f85; } .belly { fill: #3a3249; } .dragon .eye { fill: #f0bd4d; }
+.golden .scales { fill: #f0bd4d; stroke: #96660f; } .golden .wing { fill: #f8d684; stroke: #96660f; } .golden .far.wing { fill: #d99f2e; } .golden .bones { stroke: #96660f; } .golden .spikes, .golden .horn { fill: #96660f; } .golden .belly { fill: #ffe9b0; } .golden .plume { fill: #ffe29a; stroke: #96660f; stroke-width: 1.8; stroke-linejoin: round; } .golden .eye { fill: #2a1f28; }
+.little-dragon { grid-column: span 2; width: 72px; justify-self: center; margin-bottom: 4px; } .little-dragon .glint { fill: #fff; } .little-dragon .smile { fill: none; stroke: #6d4a08; stroke-width: 1.8; stroke-linecap: round; }
+.flyover { position: fixed; z-index: 5; inset: 0; overflow: hidden; pointer-events: none; }
+.flight-path { position: absolute; left: 0; top: 14vh; width: min(620px, 90vw); } .flight-path.late { top: calc(14vh + min(300px, 44vw)); width: min(190px, 30vw); }
 .tea-pour { position: fixed; z-index: 5; inset: auto 0 0; height: 250px; overflow: hidden; pointer-events: none; }
 .tea-river { position: absolute; bottom: 0; left: 0; width: 100%; height: 46px; fill: #a5521b; transform-origin: 0 100%; }
 .tea-stream { position: absolute; left: 126px; bottom: 30px; width: 12px; height: 130px; border-radius: 8px; background: #a5521b; transform-origin: 50% 0; }
@@ -712,6 +728,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8
   .tea-stream { animation: tea-fall .3s .75s ease-in both; } @keyframes tea-fall { from { transform: scaleY(0); } }
   .tea-river { animation: tea-spread 2.4s 1s cubic-bezier(.3, .6, .5, 1) both; } @keyframes tea-spread { from { transform: scale(0, .3); } }
   .tea-glass { animation: tea-slide 4.5s ease-in-out both; } @keyframes tea-slide { 0%, 100% { transform: translateX(260px) rotate(8deg); } 14% { transform: translateX(-10px) rotate(-3deg); } 20%, 88% { transform: none; } }
+  .flight-path { animation: fly-by 4.4s linear both; } .flight-path.late { animation: fly-by 4s 1.9s linear both; } @keyframes fly-by { from { transform: translate(-110%, 50px) rotate(-4deg); } 50% { transform: translate(calc(50vw - 50%), 0) rotate(0); } to { transform: translate(calc(100vw + 10%), -70px) rotate(-6deg); } }
+  .dragon .wing, .dragon .bones { transform-origin: 246px 124px; animation: flap .55s ease-in-out infinite alternate; } .dragon.golden .wing, .dragon.golden .bones { animation-duration: .19s; } @keyframes flap { from { transform: scaleY(1.05); } to { transform: scaleY(-.45); } }
   @keyframes liftoff { to { transform: translateY(calc(-100vh - 650px)); } }
   .pad.flying .top-stage { animation: top-flight 5.4s; }
   .pad.flying .booster { animation: booster-flight 4.4s; }

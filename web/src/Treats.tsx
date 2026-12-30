@@ -1,8 +1,10 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { toDate } from "./dates";
+import { Flyover } from "./Dragons";
 import { capture } from "./flags";
 import { Mochi } from "./Mochi";
+import { still } from "./Rocket";
 import { say } from "./toast";
 
 /* Little surprises for someone who loves Chick-fil-A and Milo's sweet tea. All drawn here; nothing is looked up. */
@@ -51,9 +53,9 @@ export function ChickenNote({ title, day, out }: { title: string; day: string; o
   );
 }
 
-/* ---------- Sweet tea, over whatever page is open ---------- */
+/* ---------- Sweet tea and dragons, over whatever page is open ---------- */
 
-type Treat = "pour" | "glass";
+type Treat = "pour" | "glass" | "dragons";
 let current: Treat | null = null;
 const listeners = new Set<() => void>();
 const set = (treat: Treat | null) => {
@@ -83,15 +85,21 @@ export function earnTea(day: string) {
   say("Goal met. You've earned a Milo's.");
 }
 
+/** For adding or finishing one of the Fourth Wing books. */
+export function flyover() {
+  if (still()) return say("Dragons overhead. The little one is trying very hard to keep up.");
+  set("dragons");
+}
+
 export function Treats() {
   const treat = useSyncExternalStore(subscribe, () => current);
   useEffect(() => {
     if (!treat) return;
-    const timer = setTimeout(() => set(null), 4600);
+    const timer = setTimeout(() => set(null), treat === "dragons" ? 6400 : 4600);
     return () => clearTimeout(timer);
   }, [treat]);
   if (!treat) return null;
-  return createPortal(treat === "pour" ? <Pour /> : <Glass />, document.body);
+  return createPortal(treat === "pour" ? <Pour /> : treat === "glass" ? <Glass /> : <Flyover />, document.body);
 }
 
 const Pour = () => (

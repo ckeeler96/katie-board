@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { backgrounds, changeLook, currentLook, modes, themes } from "./theme";
+import { backgrounds, changeLook, currentLook, darkFirst, modes, themes } from "./theme";
 
 type Option = { id: string; name: string; swatch?: string };
 
@@ -24,7 +24,7 @@ export function ThemePicker({ all }: { all?: boolean }) {
       {all && row("background", "Background", backgrounds)}
       {all && row("mode", "Light or dark", modes)}
       {all && look.mode === "auto" && (
-        <small>{look.theme === "hacker" ? "Hack The Box is dark unless you choose Light." : "Automatic follows this device: light by day and dark by night, if that's how it's set."}</small>
+        <small>{darkFirst.includes(look.theme) ? `${themes.find((t) => t.id === look.theme)!.name} is dark unless you choose Light.` : "Automatic follows this device: light by day and dark by night, if that's how it's set."}</small>
       )}
     </>
   );
