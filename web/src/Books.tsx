@@ -141,7 +141,9 @@ function BookRow({ book, onOpen }: { book: Book; onOpen: (book: Book) => void })
         // Opens the form, since finishing a book is when she'll want to rate it.
         <button className="button small" aria-label={`Finish ${book.title}`} onClick={() => onOpen({ ...book, status: "finished" })}>Finished</button>
       )}
-      {book.status === "finished" && <Pencil size={15} aria-hidden />}
+      {book.status === "finished" && (
+        <button className="icon-button" aria-label={`Change ${book.title}`} onClick={() => onOpen(book)}><Pencil size={15} /></button>
+      )}
       <ErrorText error={save.error} />
     </li>
   );
